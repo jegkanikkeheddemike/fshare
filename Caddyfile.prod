@@ -4,6 +4,7 @@ http://f-skipper.com {
 		path /mkdir/*
 		path /delete/*
 		path /rename/*
+		path /move/*
 		path /access_key/*
 		path /thumbnail/*
 		path /file/*

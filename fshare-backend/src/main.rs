@@ -11,6 +11,7 @@ use axum_keycloak_auth::{
     instance::{KeycloakAuthInstance, KeycloakConfig},
     layer::KeycloakAuthLayer,
 };
+use migration::MigratorTrait;
 use sea_orm::{Database, DatabaseConnection};
 use tower_http::trace::TraceLayer;
 use tracing::error;
@@ -35,11 +36,8 @@ async fn main() {
         tracing_subscriber::fmt()
             .pretty()
             .with_level(true)
+            .with_env_filter(tracing_subscriber::EnvFilter::new("info,sqlx=off"))
             .init();
-
-        axum_anyhow::on_error(|err| {
-            error!("{err:?}");
-        });
     }
     #[cfg(not(debug_assertions))]
     {
@@ -47,14 +45,14 @@ async fn main() {
             .with_file(true)
             .with_level(true)
             .with_line_number(true)
+            .with_env_filter(tracing_subscriber::EnvFilter::new("info,sqlx=off"))
             .init();
-
-        axum_anyhow::on_error(|err| {
-            if err.status().is_server_error() {
-                error!("Internal error: {err:#?}");
-            }
-        });
     }
+    axum_anyhow::on_error(|err| {
+        if err.status().is_server_error() {
+            error!("Internal error: {err:#?}");
+        }
+    });
 
     let db_fut = tokio::spawn(async {
         Database::connect(env::var("DATABASE_URL").unwrap().deref())
@@ -74,8 +72,18 @@ async fn main() {
     let db = db_fut.await.unwrap();
     #[cfg(not(debug_assertions))]
     {
-        use migration::MigratorTrait;
         migration::Migrator::up(&db, None).await.unwrap();
+    }
+
+    #[cfg(debug_assertions)]
+    {
+        let pending = migration::Migrator::get_pending_migrations(&db)
+            .await
+            .unwrap();
+        for m in pending {
+            use tracing::warn;
+            warn!("Missing migration {}", m.name());
+        }
     }
 
     let keycloak_auth_instance = keycloak_auth_instance_fut.await.unwrap();
@@ -88,6 +96,7 @@ async fn main() {
         .route("/mkdir/{*path}", post(entry_data::mkdir))
         .route("/delete/{*path}", post(entry_data::delete))
         .route("/rename/{*path}", post(entry_data::rename))
+        .route("/move/{*path}", post(entry_data::move_entry))
         // .route("/access_key/{*path}", post(access_keys::new_access_key))
         .layer(
             KeycloakAuthLayer::<String>::builder()
@@ -107,7 +116,19 @@ async fn main() {
                 .expected_audiences(vec!["account".to_string()])
                 .build(),
         )
-        .layer(TraceLayer::new_for_http())
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(|request: &axum::http::Request<_>| {
+                    tracing::info_span!(
+                        "http_request",
+                        method = %request.method(),
+                        uri = %request.uri(),
+                    )
+                })
+                .on_response(
+                    tower_http::trace::DefaultOnResponse::new().level(tracing::Level::INFO),
+                ),
+        )
         .with_state(appstate);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:9300").await.unwrap();

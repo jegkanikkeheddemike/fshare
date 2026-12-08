@@ -24,7 +24,11 @@ use tower_http::services::ServeFile;
 use tracing::{error, info};
 use uuid::Uuid;
 
-use crate::{AppState, access_key_utils, db::entries, not_found};
+use crate::{
+    AppState, access_key_utils,
+    db::{access_keys, entries},
+    not_found,
+};
 
 #[derive(Debug, serde::Serialize)]
 pub struct EntryInfo {
@@ -114,7 +118,6 @@ pub async fn get_dir(
     Extension(auth): Extension<AuthStatus>,
 ) -> ApiResult<Json<DirInfo>> {
     let dir_name = dir_name.trim_matches('/');
-    info!("Dir lookup in {dir_name}");
 
     let db_entries = get_dir_entries(&appstate, dir_name, &auth).await?;
 
@@ -165,8 +168,6 @@ pub async fn get_file(
     request: Request,
 ) -> ApiResult<impl IntoResponse> {
     let (dir, name) = split_name(&path);
-
-    info!("File lookup at {dir} {name}");
 
     let file_entry = match maybe_access_key.access_key {
         Some(access_key) => {
@@ -282,8 +283,6 @@ pub async fn mkdir(
     let token = assert_logged_in(&auth)?;
     let (owner, owner_type) = get_dir_info(dir, &appstate, &auth).await?;
 
-    info!("Creating dir {name} in {dir}");
-
     entries::ActiveModel {
         owner: ActiveValue::Set(owner),
         dir: ActiveValue::Set(dir.to_owned()),
@@ -312,6 +311,12 @@ async fn delete_recursive(appstate: &AppState, path: String, auth: &AuthStatus) 
         .one(&appstate.db)
         .await?
         .ok_or_else(|| not_found())?;
+
+    // Delete access_keys
+    access_keys::Entity::delete_many()
+        .filter(access_keys::Column::EntryReference.eq(&entry.reference_id))
+        .exec(&appstate.db)
+        .await?;
 
     let is_dir = entry.is_dir;
     if is_dir {
@@ -445,8 +450,6 @@ pub async fn rename(
         ));
     }
 
-    info!("Renaming {path} to {new_name}");
-
     let (dir, name) = split_name(&path);
 
     let entry = entries::Entity::find()
@@ -469,6 +472,75 @@ pub async fn rename(
         .filter(entries::Column::Owner.eq(entry.owner))
         .exec(&appstate.db)
         .await?;
+
+    Ok(())
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct MoveRequest {
+    new_dir: String,
+}
+
+pub async fn move_entry(
+    State(appstate): State<AppState>,
+    Path(path): Path<String>,
+    Extension(auth): Extension<AuthStatus>,
+    Json(MoveRequest { new_dir }): Json<MoveRequest>,
+) -> ApiResult<()> {
+    let (owner, owner_type) = get_dir_info(&new_dir, &appstate, &auth).await?;
+
+    move_recursive(&auth, &appstate, &path, &new_dir, &owner, &owner_type).await
+}
+
+async fn move_recursive(
+    auth: &AuthStatus,
+    appstate: &AppState,
+    path: &str,
+    new_dir: &str,
+    owner: &str,
+    owner_type: &str,
+) -> ApiResult<()> {
+    let (dir, name) = split_name(&path);
+
+    let entry = entries::Entity::find()
+        .filter(entries::Column::Dir.eq(dir))
+        .filter(entries::Column::Name.eq(name))
+        .filter(get_ownerlist(&auth))
+        .one(&appstate.db)
+        .await?
+        .ok_or_else(|| not_found())?;
+
+    let active_model = entries::ActiveModel {
+        dir: ActiveValue::Set(new_dir.to_string()),
+        owner: ActiveValue::Set(owner.to_string()),
+        owner_type: ActiveValue::Set(owner_type.to_string()),
+        ..Default::default()
+    };
+
+    entries::Entity::update_many()
+        .set(active_model)
+        .filter(entries::Column::Dir.eq(entry.dir))
+        .filter(entries::Column::Name.eq(entry.name))
+        .filter(entries::Column::Owner.eq(entry.owner))
+        .exec(&appstate.db)
+        .await?;
+
+    if !entry.is_dir {
+        return Ok(());
+    }
+
+    let children = get_dir_entries(appstate, path, auth).await?;
+
+    let results = futures::future::join_all(children.into_iter().map(|c| async move {
+        let old_path = format!("{path}/{}", &c.name);
+        let new_dir = format!("{new_dir}/{name}");
+        move_recursive(auth, appstate, &old_path, &new_dir, owner, owner_type).await
+    }))
+    .await;
+
+    for r in results {
+        r?;
+    }
 
     Ok(())
 }

@@ -128,6 +128,20 @@ export const BrowsePage = () => {
         loadContent();
     }, [path, loadContent, dirContent, setDirContent]);
 
+    const moveItem = useCallback(async (relativeName: string, newDir: string) => {
+        const resp = await api(`/move/${path}${relativeName}`, {
+            method: "post",
+            body: JSON.stringify({ new_dir: newDir }),
+        });
+        if (!resp.ok) {
+            const err = await resp.json();
+            console.log("Failed to move item with error:", err)
+            alert(`Failed to move item ${path}${relativeName}: ${err.detail}`);
+        }
+        setActiveMeatball(null);
+        loadContent();
+    }, [path, loadContent])
+
     const uploadFiles = async (
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
@@ -183,6 +197,7 @@ export const BrowsePage = () => {
                         setActiveMeatball={() => setActiveMeatball(e.relative_name)}
                         deleteItem={deleteItem}
                         renameItem={renameItem}
+                        moveItem={moveItem}
                     />
                 </Disabled>)}
             </div>
@@ -216,8 +231,18 @@ export const BrowsePage = () => {
     </>
 }
 
-const DirEntry = (props: { entry: DirEntry, dir_path: string, activeMeatball: boolean, setActiveMeatball: () => void, deleteItem: (relativeName: string) => void, renameItem: (relativeName: string, newName: string) => void }) => {
-    const { entry, dir_path, activeMeatball, setActiveMeatball, deleteItem, renameItem } = props;
+type DirEntryProps = {
+    entry: DirEntry;
+    dir_path: string;
+    activeMeatball: boolean;
+    setActiveMeatball: () => void;
+    deleteItem: (relativeName: string) => void;
+    renameItem: (relativeName: string, newName: string) => void;
+    moveItem: (relativeName: string, newName: string) => void;
+}
+
+const DirEntry = (props: DirEntryProps) => {
+    const { entry, dir_path, activeMeatball, setActiveMeatball, deleteItem, renameItem, moveItem } = props;
 
     const auth = useAuth();
 
@@ -285,6 +310,16 @@ const DirEntry = (props: { entry: DirEntry, dir_path: string, activeMeatball: bo
                         renameItem(entry.relative_name, newName);
                     }
                 }}>Rename</button>
+                <button className="h-12 w-full bg-gray-300 hover:bg-gray-400" onClick={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    const newDir = prompt("Move to dir:", dir_path);
+                    if (newDir !== null) {
+                        moveItem(entry.relative_name, newDir);
+                    }
+                }}>Move</button>
+
+
                 {entry.access_key && <button className="h-12 w-full bg-gray-300 hover:bg-gray-400" onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
@@ -295,8 +330,6 @@ const DirEntry = (props: { entry: DirEntry, dir_path: string, activeMeatball: bo
                         return;
                     }
                     createPublicLink(duration);
-
-
                 }}>Create public link</button>}
                 {/* <button className="h-12 w-full bg-gray-300 hover:bg-gray-400">Some other stuff</button>
                 <button className="h-12 w-full bg-gray-300 hover:bg-gray-400">I dunno</button> */}
