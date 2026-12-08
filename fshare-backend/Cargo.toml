@@ -20,4 +20,4 @@ thumbnails = {git = "https://github.com/jegkanikkeheddemike/thumbnails"}
 futures = "*"
 
 migration = {path ="../migration"}
-sea-orm = "*"
+sea-orm = "2.*"

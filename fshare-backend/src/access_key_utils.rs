@@ -1,10 +1,8 @@
 use std::{ops::Deref, time::Duration};
 
 use axum_anyhow::ApiResult;
-use sea_orm::{
-    ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
-    sqlx::types::chrono,
-};
+use migration::sea_orm::sqlx::types::chrono;
+use sea_orm::{ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use tracing::info;
 use uuid::Uuid;
 
