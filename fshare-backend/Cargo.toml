@@ -15,7 +15,7 @@ tower = "*"
 tower-http = { version = "0.7.1", features = ["fs","trace"] }
 tracing = "*"
 tracing-subscriber = "*"
-axum-keycloak-auth = "0.8.3"
+axum-keycloak-auth = "*"
 thumbnails = {git = "https://github.com/jegkanikkeheddemike/thumbnails"}
 futures = "*"
 

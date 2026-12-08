@@ -284,7 +284,7 @@ const DirEntry = (props: DirEntryProps) => {
         {entry.is_dir && entry.relative_name === "My Files" && <img src="/locked-folder.svg"></img>}
         {entry.is_dir && entry.relative_name !== "My Files" && <Icon {...getFileTypeIconProps({ type: FileIconType.folder, size: 96 })} />}
         <div className="flex h-full flex-col items-end relative">
-            {<div className={`overflow-hidden hover:bg-gray-200 rounded-2xl px-1 m-1 ${!auth.isAuthenticated ? "invisible" : ""}`}
+            {<div className={`overflow-hidden hover:bg-gray-200 rounded-2xl px-1 m-1 ${(!auth.isAuthenticated || entry.relative_name == "My Files") ? "invisible" : ""}`}
                 onMouseEnter={() => setMeatballHover(true)}
                 onMouseLeave={() => setMeatballHover(false)}
                 onClick={(e) => {
