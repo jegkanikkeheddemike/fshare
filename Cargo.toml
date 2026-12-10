@@ -1,3 +1,6 @@
 [workspace]
-members = ["fshare-backend", "fshare-desktop"]
+members = [
+    "fshare-backend", 
+#   "fshare-desktop"
+]
 resolver = "3"

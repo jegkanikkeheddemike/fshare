@@ -19,6 +19,7 @@ pub struct Model {
     pub created_at: DateTime,
     #[sea_orm(unique)]
     pub reference_id: String,
+    pub status: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

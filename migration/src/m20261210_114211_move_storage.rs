@@ -1,7 +1,7 @@
 use std::{env, path::PathBuf};
 
-use aws_config::meta::region::RegionProviderChain;
-use aws_sdk_s3::primitives::ByteStream;
+use aws_config::{meta::region::RegionProviderChain, retry::RetryConfig};
+use aws_sdk_s3::{Client, primitives::ByteStream};
 use sea_orm_migration::{prelude::*, sea_orm::raw_sql};
 
 pub struct Migration;
@@ -21,13 +21,19 @@ impl MigrationTrait for Migration {
         let region_provider = RegionProviderChain::default_provider().or_else("us-east-1");
         let config = aws_config::from_env()
             .region(region_provider)
-            .endpoint_url(endpoint)
+            .retry_config(RetryConfig::standard().with_max_attempts(1))
             .load()
             .await;
+        let mut config_builder = aws_sdk_s3::config::Builder::from(&config);
+        config_builder.set_endpoint_url(Some(endpoint));
+        config_builder.set_force_path_style(Some(true));
 
-        let client = aws_sdk_s3::Client::new(&config);
+        let config = config_builder.build();
+        let client = Client::from_conf(config);
 
         let bucket = env::var("S3_BUCKET").unwrap();
+
+        println!("USING BUCKET: {bucket}");
 
         let conn = manager.get_connection();
         let entries = conn
@@ -41,26 +47,24 @@ impl MigrationTrait for Migration {
         let bucket = &bucket;
         let client = &client;
 
-        println!("ENTRIES: {}",entries.len());
+        println!("ENTRIES: {}", entries.len());
 
         futures::future::join_all(entries.into_iter().map(|e| async move {
             let storage_path: String = e.try_get("storage_path", "").unwrap();
             let thumbnail_path: Option<String> = e.try_get_nullable("thumbnail_path", "").unwrap();
-            
+
             println!("ENTRY: {storage_path}");
 
             let mut file_path = PathBuf::new();
             file_path.push(data_dir);
             file_path.push(&storage_path);
 
-            client
+            let req = client
                 .put_object()
                 .bucket(bucket)
                 .body(ByteStream::from_path(file_path).await.unwrap())
-                .key(&storage_path)
-                .send()
-                .await
-                .unwrap();
+                .key(&storage_path);
+            req.send().await.unwrap();
 
             println!("Uploaded file: {storage_path}");
 

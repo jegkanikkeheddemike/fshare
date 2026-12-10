@@ -20,7 +20,7 @@ axum-keycloak-auth = "*"
 thumbnails = {git = "https://github.com/jegkanikkeheddemike/thumbnails"}
 futures = "*"
 aws-config = { version = "1.1.7", features = ["behavior-version-latest"] }
-aws-sdk-s3 = "1.165.0"
+aws-sdk-s3 = {version = "1.165.0"}
 
 migration = {path ="../migration"}
 sea-orm = "2.*"

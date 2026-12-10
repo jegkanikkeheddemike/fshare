@@ -1,8 +1,11 @@
+use std::time::Duration;
+
+use aws_sdk_s3::presigning::PresigningConfig;
 use axum::{
     Extension, Json,
     body::Body,
     extract::{Path, Query, Request, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, header},
     response::IntoResponse,
 };
 use axum_anyhow::ApiResult;
@@ -10,7 +13,6 @@ use axum_keycloak_auth::{
     KeycloakAuthStatus,
     decode::{KeycloakToken, ProfileAndEmail},
 };
-use futures::StreamExt;
 use sea_orm::{
     ActiveModelTrait,
     ActiveValue::{self, Set},
@@ -18,8 +20,6 @@ use sea_orm::{
     sqlx::types::chrono,
 };
 use thumbnails::Thumbnailer;
-use tokio::io::AsyncWriteExt;
-use tokio_util::io::ReaderStream;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 use tracing::{error, info};
@@ -30,6 +30,9 @@ use crate::{
     db::{access_keys, entries},
     not_found, storage,
 };
+
+const STATUS_PENDING: &'static str = "PENDING";
+const STATUS_READY: &'static str = "READY";
 
 #[derive(Debug, serde::Serialize)]
 pub struct EntryInfo {
@@ -295,6 +298,7 @@ pub async fn mkdir(
         thumbnail_path: ActiveValue::NotSet,
         created_at: ActiveValue::Set(chrono::Local::now().naive_local()),
         reference_id: ActiveValue::Set(Uuid::now_v7().to_string()),
+        status: ActiveValue::NotSet,
     }
     .insert(&appstate.db)
     .await?;
@@ -356,13 +360,17 @@ pub async fn delete(
     delete_recursive(&appstate, path, &auth).await
 }
 
-const THUMBNAIL_MAX_WH: (u32, u32) = (120, 80);
-pub async fn upload(
+#[derive(Debug, serde::Serialize)]
+pub struct UploadInfo {
+    upload_url: String,
+    reference_id: String,
+}
+
+pub async fn init_upload(
     State(appstate): State<AppState>,
     Path(path): Path<String>,
     Extension(auth): Extension<AuthStatus>,
-    body: Body,
-) -> ApiResult<()> {
+) -> ApiResult<Json<UploadInfo>> {
     let (dir, name) = split_name(&path);
     let token = assert_logged_in(&auth)?;
     let (owner, owner_type) = get_dir_info(dir, &appstate, &auth).await?;
@@ -371,8 +379,10 @@ pub async fn upload(
 
     let storage_path = format!("{}{}", Uuid::now_v7(), file_ext);
 
-    // TODO: upsert?
-    let entry = entries::ActiveModel {
+    let reference_id = Uuid::now_v7().to_string();
+
+    //TODO: Upsert
+    entries::ActiveModel {
         owner: ActiveValue::Set(owner),
         dir: ActiveValue::Set(dir.into()),
         name: ActiveValue::Set(name.into()),
@@ -382,27 +392,56 @@ pub async fn upload(
         storage_path: ActiveValue::Set(Some(storage_path.clone())),
         thumbnail_path: ActiveValue::NotSet,
         created_at: ActiveValue::Set(chrono::Local::now().naive_local()),
-        reference_id: ActiveValue::Set(Uuid::now_v7().to_string()),
+        reference_id: ActiveValue::Set(reference_id.clone()),
+        status: ActiveValue::Set(STATUS_PENDING.to_string()),
     }
     .insert(&appstate.db)
     .await?;
 
-    let mut file = tokio::fs::File::create(data_path(&storage_path)).await?;
+    let signature = appstate
+        .s3_public_client
+        .put_object()
+        .bucket(appstate.s3_bucket)
+        .key(storage_path)
+        .presigned(
+            PresigningConfig::builder()
+                .expires_in(Duration::from_mins(1))
+                .build()
+                .unwrap(),
+        )
+        .await?;
 
-    let mut stream = body.into_data_stream();
+    Ok(Json(UploadInfo {
+        upload_url: signature.uri().to_string(),
+        reference_id,
+    }))
+}
 
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk
-            .map_err(|_| axum_anyhow::bad_request("Bad request", "Failed to read request body"))?;
+#[allow(unused)]
+const THUMBNAIL_MAX_WH: (u32, u32) = (120, 80);
 
-        file.write_all(&chunk).await.map_err(|err| {
-            error!("Failed to write chunk to file at {dir}/{name}: {err:#?}");
-            axum_anyhow::internal_error(
-                "Failed to write chunk to file",
-                "See logs for more details",
-            )
-        })?;
-    }
+pub async fn finish_upload(
+    State(appstate): State<AppState>,
+    Path(path): Path<String>,
+    Extension(auth): Extension<AuthStatus>,
+) -> ApiResult<()> {
+    let (dir, name) = split_name(&path);
+
+    let entry = entries::Entity::find()
+        .filter(entries::Column::Dir.eq(dir))
+        .filter(entries::Column::Name.eq(name))
+        .filter(get_ownerlist(&auth))
+        .one(&appstate.db)
+        .await?
+        .ok_or_else(|| not_found())?;
+
+    let mut active_model = entries::ActiveModel::from(entry);
+    active_model.status = ActiveValue::Set(STATUS_READY.to_string());
+    active_model.update(&appstate.db).await?;
+
+    info!("Thumbnails temp disabled!");
+
+    /*
 
     let thumbnail_path = format!("{storage_path}.thumbnail.png");
     let thumbnail_path_clone = thumbnail_path.clone();
@@ -429,7 +468,7 @@ pub async fn upload(
         Err(err) => {
             info!("Failed to create or save thumbnail for {dir}/{name} with {err}");
         }
-    }
+    }*/
     Ok(())
 }
 
