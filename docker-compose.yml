@@ -11,6 +11,11 @@ services:
     - fshare-internal
     environment:
       DATABASE_URL: postgres://fshare:fshare-password@postgres:5432/fshare-md
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: secret-dev-password
+      S3_BUCKET: fshare
+      S3_ENDPOINT: http://storage:8333
+      DATA_DIR: "./data"
 
   web:
     build:
@@ -42,12 +47,21 @@ services:
       - "8080:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
+  
+  storage:
+    image: chrislusf/seaweedfs:latest
+    environment:
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: secret-dev-password
+      S3_BUCKET: fshare
+    networks:
+    - fshare-internal
+    restart: unless-stopped
+    volumes:
+      - "./data_s3:/data"
+    ports:
+    - "8333:8333"
 
-volumes:
-  caddy-data:
-  caddy-config:
 
 networks:
   fshare-internal:

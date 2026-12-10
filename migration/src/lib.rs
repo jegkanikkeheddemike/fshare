@@ -2,6 +2,7 @@ pub use sea_orm_migration::prelude::*;
 
 mod m20220101_000001_create_table;
 mod m20261031_080034_access_keys;
+mod m20261210_114211_move_storage;
 
 pub struct Migrator;
 
@@ -11,6 +12,7 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m20220101_000001_create_table::Migration),
             Box::new(m20261031_080034_access_keys::Migration),
+            Box::new(m20261210_114211_move_storage::Migration),
         ]
     }
 }

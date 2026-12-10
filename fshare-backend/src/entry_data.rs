@@ -2,7 +2,7 @@ use axum::{
     Extension, Json,
     body::Body,
     extract::{Path, Query, Request, State},
-    http::HeaderValue,
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::IntoResponse,
 };
 use axum_anyhow::ApiResult;
@@ -19,6 +19,7 @@ use sea_orm::{
 };
 use thumbnails::Thumbnailer;
 use tokio::io::AsyncWriteExt;
+use tokio_util::io::ReaderStream;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 use tracing::{error, info};
@@ -27,7 +28,7 @@ use uuid::Uuid;
 use crate::{
     AppState, access_key_utils,
     db::{access_keys, entries},
-    not_found,
+    not_found, storage,
 };
 
 #[derive(Debug, serde::Serialize)]
@@ -163,9 +164,9 @@ pub struct MaybeAccessKey {
 pub async fn get_file(
     State(appstate): State<AppState>,
     Path(path): Path<String>,
+    headers: HeaderMap,
     Query(maybe_access_key): Query<MaybeAccessKey>,
     Extension(auth): Extension<AuthStatus>,
-    request: Request,
 ) -> ApiResult<impl IntoResponse> {
     let (dir, name) = split_name(&path);
 
@@ -200,9 +201,9 @@ pub async fn get_file(
         }
     };
 
-    let mut resp = ServeFile::new(data_path(&storage_path))
-        .oneshot(request)
-        .await?;
+    let range_header = headers.get(header::RANGE);
+
+    let mut resp = storage::get_storage_response(&storage_path, &appstate, range_header).await?;
 
     resp.headers_mut()
         .insert("Cache-Control", HeaderValue::from_str("no-cache").unwrap());
