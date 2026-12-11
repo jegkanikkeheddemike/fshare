@@ -188,6 +188,7 @@ pub async fn finish_upload(
     let storage_path = entry.storage_path.clone().unwrap();
 
     let temp_path = format!("/tmp/{}", storage_path);
+    let temp_path_clone = temp_path.clone();
 
     storage::download_to_disk(&storage_path, &appstate, &temp_path).await?;
 
@@ -199,7 +200,7 @@ pub async fn finish_upload(
     thumbnailer.allow_any_rotation();
 
     let thumb_res: anyhow::Result<()> = tokio::task::spawn_blocking(move || {
-        let thumb = thumbnailer.get(&temp_path)?;
+        let thumb = thumbnailer.get(&temp_path_clone)?;
         info!("Saving thumbnail to {}", thumbnail_path_clone);
         thumb.save(thumbnail_path_clone)?;
 
@@ -209,6 +210,8 @@ pub async fn finish_upload(
     .unwrap();
 
     storage::upload_file(&thumbnail_name, &appstate, &thumbnail_path).await?;
+    tokio::fs::remove_file(&temp_path).await?;
+    tokio::fs::remove_file(&thumbnail_path).await?;
 
     let mut active_model = entries::ActiveModel::from(entry);
     active_model.status = ActiveValue::Set(STATUS_READY.to_string());
