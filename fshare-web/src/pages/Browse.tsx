@@ -8,6 +8,7 @@ import { Header } from "../components/Header";
 
 import meatball from "../assets/meatball.svg"
 import { useAuth } from "react-oidc-context";
+import axios from "axios";
 
 type DirEntry = {
     relative_name: string,
@@ -30,6 +31,7 @@ type UploadInfo = {
 type FileuploadStatus = {
     name: string,
     status: "uploading" | "finished" | "failed",
+    progess: number,
     error?: string,
 }
 
@@ -149,6 +151,8 @@ export const BrowsePage = () => {
         loadContent();
     }, [path, loadContent])
 
+    console.log("UPLOAD STATUS:",uploadingFiles);
+
     const uploadFiles = async (
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
@@ -156,7 +160,7 @@ export const BrowsePage = () => {
         if (!event.target.files) {
             return
         };
-        setUploadingFiles(Array.from(event.target.files).map(f => ({ name: f.name, status: "uploading" })));
+        setUploadingFiles(Array.from(event.target.files).map(f => ({ name: f.name, status: "uploading", progess: 0 })));
 
         try {
             await Promise.all(
@@ -173,18 +177,22 @@ export const BrowsePage = () => {
 
                     const { upload_url, reference_id } = (await resp.json() as UploadInfo);
 
-
-
-                    const upload_resp = await fetch(upload_url, {
-                        method: "put", 
-                        mode: "cors",
-                        body: file, 
+                    const upload_resp = await axios.put(upload_url, file, {
                         headers: {
-                            "Content-Type": file.type,
+                            "Content-Type": file.type
+                        },
+                        onUploadProgress: (p) => {
+                            const progress = p.progress;
+                            if (progress) {
+                                setUploadingFiles(prev => prev?.map(f => f.name === file.name ? { ...f, status: "uploading", progess: progress } : f) || null);
+                            }
                         }
                     });
-                    if (!upload_resp.ok) {
-                        const err = await upload_resp.text();
+
+                    console.log("UPLOAD STATUSCODE:",upload_resp.statusText);
+
+                    if (upload_resp.statusText !== "OK") {
+                        const err = await upload_resp.data;
                         console.error(`Failed to upload file ${file.name}:`, err);
                         setUploadingFiles(prev => prev?.map(f => f.name === file.name ? { ...f, status: "failed", error: err } : f) || null);
                         return;
@@ -380,24 +388,6 @@ const DirEntry = (props: DirEntryProps) => {
 const FileUploadStatus = (props: { files: FileuploadStatus[], clear: () => void }) => {
     const { files, clear } = props;
 
-    const [dotCounter, setDotCounter] = useState(3);
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setDotCounter((prev) => (prev + 1) % 4);
-        }, 500);
-
-        return () => clearInterval(interval);
-    }, []);
-
-    const dots = (
-        <>
-            <span className={dotCounter >= 1 ? "visible" : "invisible"}>.</span>
-            <span className={dotCounter >= 2 ? "visible" : "invisible"}>.</span>
-            <span className={dotCounter >= 3 ? "visible" : "invisible"}>.</span>
-        </>
-    );
-
 
     return <div className="absolute bottom-0 left-0 m-10">
         <div className="bg-gray-300 rounded-xl p-4">
@@ -408,7 +398,7 @@ const FileUploadStatus = (props: { files: FileuploadStatus[], clear: () => void 
             <ul>
                 {files.map((file, index) => (
                     <li key={index} className="mb-1">
-                        {file.name} - {file.status === "finished" ? "Finished" : file.status === "failed" ? `Failed: ${file.error}` : <>Uploading{dots}</>}
+                        {file.name} - {file.status === "finished" ? "Finished" : (file.status === "failed" ? `Failed: ${file.error}` : <>Uploading {(file.progess * 100).toFixed(0)}%</>)}
                     </li>
                 ))}
             </ul>
