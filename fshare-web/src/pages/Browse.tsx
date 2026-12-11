@@ -173,9 +173,18 @@ export const BrowsePage = () => {
 
                     const { upload_url, reference_id } = (await resp.json() as UploadInfo);
 
-                    const upload_resp = await fetch(upload_url, { method: "put", body: file });
+
+
+                    const upload_resp = await fetch(upload_url, {
+                        method: "put", 
+                        mode: "cors",
+                        body: file, 
+                        headers: {
+                            "Content-Type": file.type,
+                        }
+                    });
                     if (!upload_resp.ok) {
-                        const err = await resp.text();
+                        const err = await upload_resp.text();
                         console.error(`Failed to upload file ${file.name}:`, err);
                         setUploadingFiles(prev => prev?.map(f => f.name === file.name ? { ...f, status: "failed", error: err } : f) || null);
                         return;

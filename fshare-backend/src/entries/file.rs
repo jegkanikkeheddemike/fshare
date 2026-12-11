@@ -1,10 +1,10 @@
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use aws_sdk_s3::presigning::PresigningConfig;
 use axum::{
     Extension, Json,
     extract::{Path, Query, State},
-    http::{HeaderMap, header},
+    http::{HeaderMap, HeaderValue, header},
     response::IntoResponse,
 };
 use axum_anyhow::ApiResult;
@@ -31,6 +31,64 @@ use crate::{
 #[derive(Debug, serde::Deserialize)]
 pub struct MaybeAccessKey {
     access_key: Option<String>,
+}
+
+pub async fn head_file(
+    State(appstate): State<AppState>,
+    Path(path): Path<String>,
+    Query(maybe_access_key): Query<MaybeAccessKey>,
+    Extension(auth): Extension<AuthStatus>,
+) -> ApiResult<impl IntoResponse> {
+    let (dir, name) = split_name(&path);
+
+    let file_entry = match maybe_access_key.access_key {
+        Some(access_key) => {
+            access_key_utils::get_entry_from_key(&path, &access_key, &appstate.db).await?
+        }
+        None => {
+            // Lookup with personal rights
+            entries::Entity::find()
+                .filter(entries::Column::Dir.eq(dir))
+                .filter(entries::Column::Name.eq(name))
+                .filter(get_ownerlist(&auth))
+                .one(&appstate.db)
+                .await?
+                .ok_or_else(|| not_found())?
+        }
+    };
+
+    let storage_path = file_entry.storage_path.as_deref().unwrap();
+
+    let head_resp = appstate
+        .s3_client
+        .head_object()
+        .bucket(appstate.s3_bucket)
+        .key(storage_path)
+        .send()
+        .await?;
+
+    let mut headers = HeaderMap::new();
+
+    if let Some(content_type) = head_resp.content_type() {
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_str(content_type).unwrap(),
+        );
+    }
+    if let Some(content_length) = head_resp.content_length() {
+        headers.insert(
+            header::CONTENT_LENGTH,
+            HeaderValue::from_str(&content_length.to_string()).unwrap(),
+        );
+    }
+    if let Some(accept_ranges) = head_resp.accept_ranges() {
+        headers.insert(
+            header::ACCEPT_RANGES,
+            HeaderValue::from_str(accept_ranges).unwrap(),
+        );
+    }
+
+    Ok(headers)
 }
 
 pub async fn get_file(
@@ -113,6 +171,7 @@ pub async fn get_thumbnail(
 #[derive(Debug, serde::Serialize)]
 pub struct UploadInfo {
     upload_url: String,
+    upload_headers: HashMap<String, String>,
     reference_id: String,
 }
 
@@ -155,7 +214,7 @@ pub async fn init_upload(
         .key(storage_path)
         .presigned(
             PresigningConfig::builder()
-                .expires_in(Duration::from_mins(1))
+                .expires_in(Duration::from_mins(10))
                 .build()
                 .unwrap(),
         )
@@ -164,6 +223,10 @@ pub async fn init_upload(
     Ok(Json(UploadInfo {
         upload_url: signature.uri().to_string(),
         reference_id,
+        upload_headers: signature
+            .headers()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
     }))
 }
 

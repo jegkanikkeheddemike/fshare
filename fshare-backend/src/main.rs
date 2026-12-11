@@ -1,8 +1,7 @@
 use std::{env, ops::Deref, sync::Arc};
 
 use axum::{
-    Router,
-    routing::{get, post},
+    Router, routing::{get, head, post},
 };
 use axum_anyhow::ApiError;
 use axum_keycloak_auth::{
@@ -118,6 +117,7 @@ async fn main() {
         )
         .route("/thumbnail/{*path}", get(entries::file::get_thumbnail))
         .route("/file/{*path}", get(entries::file::get_file))
+        .route("/file/{*path}", head(entries::file::head_file))
         .route("/dir/", get(entries::dir::get_root_dir))
         .route("/dir/{*path}", get(entries::dir::get_dir))
         .layer(

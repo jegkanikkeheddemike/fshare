@@ -19,13 +19,18 @@ pub async fn get_clients() -> (aws_sdk_s3::Client, aws_sdk_s3::Client) {
 
     let endpoint = env::var("S3_ENDPOINT").unwrap();
 
+    // Some object storage use this.
+    // Dev and cloudflare R2 use is. Linode does not
+    let use_legacy_format =
+        env::var("S3_USE_LEGACY_ENDPOINT_FORMAT").unwrap_or("false".to_string()) == "true";
+
     (
-        get_client(endpoint).await,
-        get_client(public_endpoint).await,
+        get_client(endpoint, use_legacy_format).await,
+        get_client(public_endpoint, use_legacy_format).await,
     )
 }
 
-async fn get_client(endpoint: String) -> aws_sdk_s3::Client {
+async fn get_client(endpoint: String, use_legacy_format: bool) -> aws_sdk_s3::Client {
     let s3_region_provider = RegionProviderChain::default_provider().or_else("us-east-1");
 
     let config = aws_config::from_env()
@@ -34,7 +39,9 @@ async fn get_client(endpoint: String) -> aws_sdk_s3::Client {
         .await;
     let mut config_builder = aws_sdk_s3::config::Builder::from(&config);
     config_builder.set_endpoint_url(Some(endpoint));
-    config_builder.set_force_path_style(Some(true));
+    if use_legacy_format {
+        config_builder.set_force_path_style(Some(true));
+    }
     let config = config_builder.build();
     Client::from_conf(config)
 }
@@ -164,18 +171,26 @@ pub async fn download_to_disk(
 }
 
 pub async fn upload_file(key: &str, appstate: &AppState, disk_path: &str) -> anyhow::Result<()> {
+    let mime_type = mime_guess::from_path(disk_path);
     appstate
         .s3_client
         .put_object()
         .bucket(appstate.s3_bucket)
         .key(key)
+        .set_content_type(mime_type.first().map(|g| g.essence_str().to_string()))
         .body(ByteStream::from_path(disk_path).await?)
         .send()
         .await?;
     Ok(())
 }
 
-pub async fn delete_file(key: &str,appstate: &AppState) -> anyhow::Result<()> {
-    appstate.s3_client.delete_object().bucket(appstate.s3_bucket).key(key).send().await?;
+pub async fn delete_file(key: &str, appstate: &AppState) -> anyhow::Result<()> {
+    appstate
+        .s3_client
+        .delete_object()
+        .bucket(appstate.s3_bucket)
+        .key(key)
+        .send()
+        .await?;
     Ok(())
 }
