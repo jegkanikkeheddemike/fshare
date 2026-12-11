@@ -13,8 +13,9 @@ type DirEntry = {
     relative_name: string,
     is_dir: boolean,
     mime: string | null,
-    loading: true | null,
     access_key: string | null,
+    has_thumbnail: boolean,
+    is_pending: boolean
 }
 type DirContent = {
     entries: DirEntry[]
@@ -85,10 +86,11 @@ export const BrowsePage = () => {
         setDirContent({
             entries: [...dirContent.entries, {
                 is_dir: true,
-                loading: true,
+                is_pending: true,
                 mime: null,
                 relative_name: name,
-                access_key: null
+                access_key: null,
+                has_thumbnail: false,
             }]
         })
 
@@ -105,7 +107,7 @@ export const BrowsePage = () => {
 
     const deleteItem = useCallback(async (relativeName: string) => {
 
-        dirContent!.entries.find(e => e.relative_name === relativeName)!.loading = true;
+        dirContent!.entries.find(e => e.relative_name === relativeName)!.is_pending = true;
         setDirContent({ entries: [...dirContent!.entries] });
 
         const resp = await api(`/delete/${path}${relativeName}`, { method: "post" });
@@ -117,7 +119,7 @@ export const BrowsePage = () => {
     }, [path, loadContent, dirContent, setDirContent]);
 
     const renameItem = useCallback(async (relativeName: string, newName: string) => {
-        dirContent!.entries.find(e => e.relative_name === relativeName)!.loading = true;
+        dirContent!.entries.find(e => e.relative_name === relativeName)!.is_pending = true;
         setDirContent({ entries: [...dirContent!.entries] });
 
         const resp = await api(`/rename/${path}${relativeName}`, {
@@ -265,7 +267,7 @@ const DirEntry = (props: DirEntryProps) => {
     const [thumbnail, setThumbnail] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!entry.is_dir) {
+        if (entry.has_thumbnail) {
             api(`/thumbnail/${dir_path}${entry.relative_name}`).then(async (resp) => {
                 if (resp.ok) {
                     const blob = await resp.blob();
@@ -273,7 +275,7 @@ const DirEntry = (props: DirEntryProps) => {
                 }
             });
         }
-    }, [entry.is_dir, entry.relative_name, dir_path])
+    }, [entry.relative_name, dir_path, entry.has_thumbnail])
 
 
     const createPublicLink = useCallback((duration: number) => {
@@ -352,7 +354,7 @@ const DirEntry = (props: DirEntryProps) => {
         </div>
     </div>
 
-    if (entry.loading) {
+    if (entry.is_pending) {
         return <Disabled disabled>
             {content}
         </Disabled>

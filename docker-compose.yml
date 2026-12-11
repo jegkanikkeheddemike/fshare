@@ -7,8 +7,6 @@ services:
       - ./fshare-backend:/app
       - ./migration:/migration
       - ./data:/data
-    networks:
-    - fshare-internal
     environment:
       DATABASE_URL: postgres://fshare:fshare-password@postgres:5432/fshare-md
       AWS_ACCESS_KEY_ID: admin
@@ -25,8 +23,6 @@ services:
     volumes:
       - ./fshare-web:/app
     command: npm run dev -- --host 0.0.0.0
-    networks:
-    - fshare-internal
 
   postgres:
     image: postgres:latest
@@ -34,8 +30,6 @@ services:
       POSTGRES_USER: fshare
       POSTGRES_PASSWORD: fshare-password
       POSTGRES_DB: fshare-md
-    networks:
-    - fshare-internal
     ports:
     - "5432:5432"
     volumes:
@@ -44,8 +38,6 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
-    networks:
-    - fshare-internal
     ports:
       - "8080:80"
     volumes:
@@ -57,17 +49,13 @@ services:
       AWS_ACCESS_KEY_ID: admin
       AWS_SECRET_ACCESS_KEY: secret-dev-password
       S3_BUCKET: fshare
-    networks:
-    - fshare-internal
     restart: unless-stopped
     volumes:
-      - "./data_s3:/data"
+      - "seaweedfs-data:/data"
     ports:
     - "8333:8333"
     - "12535:12535"
 
 volumes:
   postgres-data:
-
-networks:
-  fshare-internal:
+  seaweedfs-data:

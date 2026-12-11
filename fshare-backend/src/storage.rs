@@ -3,11 +3,13 @@ use std::env;
 use aws_config::meta::region::RegionProviderChain;
 use aws_sdk_s3::Client;
 use aws_sdk_s3::error::ProvideErrorMetadata;
+use aws_sdk_s3::primitives::ByteStream;
 use axum::body::Body;
 use axum::{
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
+use tokio::io::AsyncWriteExt;
 use tokio_util::io::ReaderStream;
 
 use crate::AppState;
@@ -137,4 +139,43 @@ pub async fn get_storage_response(
     }
 
     Ok(response)
+}
+
+pub async fn download_to_disk(
+    key: &str,
+    appstate: &AppState,
+    disk_path: &str,
+) -> anyhow::Result<()> {
+    let resp = appstate
+        .s3_client
+        .get_object()
+        .bucket(appstate.s3_bucket)
+        .key(key)
+        .send()
+        .await?;
+    let mut body = resp.body;
+    let mut file = tokio::fs::File::create(disk_path).await?;
+    while let Some(part) = body.next().await {
+        let bytes = part?;
+        file.write(&bytes).await?;
+    }
+
+    Ok(())
+}
+
+pub async fn upload_file(key: &str, appstate: &AppState, disk_path: &str) -> anyhow::Result<()> {
+    appstate
+        .s3_client
+        .put_object()
+        .bucket(appstate.s3_bucket)
+        .key(key)
+        .body(ByteStream::from_path(disk_path).await?)
+        .send()
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_file(key: &str,appstate: &AppState) -> anyhow::Result<()> {
+    appstate.s3_client.delete_object().bucket(appstate.s3_bucket).key(key).send().await?;
+    Ok(())
 }

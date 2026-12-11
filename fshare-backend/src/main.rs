@@ -1,10 +1,7 @@
 use std::{env, ops::Deref, sync::Arc};
 
-use aws_config::meta::region::RegionProviderChain;
-use aws_sdk_s3::Client;
 use axum::{
     Router,
-    extract::DefaultBodyLimit,
     routing::{get, post},
 };
 use axum_anyhow::ApiError;
@@ -105,12 +102,12 @@ async fn main() {
     };
 
     let app = Router::new()
-        .route("/init-upload/{*path}", post(entries::init_upload))
-        .route("/finish-upload/{*path}", post(entries::finish_upload))
-        .route("/mkdir/{*path}", post(entries::mkdir))
-        .route("/delete/{*path}", post(entries::delete))
-        .route("/rename/{*path}", post(entries::rename))
-        .route("/move/{*path}", post(entries::move_entry))
+        .route("/init-upload/{*path}", post(entries::file::init_upload))
+        .route("/finish-upload/{*path}", post(entries::file::finish_upload))
+        .route("/mkdir/{*path}", post(entries::dir::mkdir))
+        .route("/delete/{*path}", post(entries::operations::delete))
+        .route("/rename/{*path}", post(entries::operations::rename))
+        .route("/move/{*path}", post(entries::operations::move_entry))
         // .route("/access_key/{*path}", post(access_keys::new_access_key))
         .layer(
             KeycloakAuthLayer::<String>::builder()
@@ -119,10 +116,10 @@ async fn main() {
                 .expected_audiences(vec!["account".to_string()])
                 .build(),
         )
-        .route("/thumbnail/{*path}", get(entries::get_thumbnail))
-        .route("/file/{*path}", get(entries::get_file))
-        .route("/dir/", get(entries::get_root_dir))
-        .route("/dir/{*path}", get(entries::get_dir))
+        .route("/thumbnail/{*path}", get(entries::file::get_thumbnail))
+        .route("/file/{*path}", get(entries::file::get_file))
+        .route("/dir/", get(entries::dir::get_root_dir))
+        .route("/dir/{*path}", get(entries::dir::get_dir))
         .layer(
             KeycloakAuthLayer::<String>::builder()
                 .instance(keycloak_auth_instance.clone())
