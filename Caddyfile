@@ -1,6 +1,7 @@
 http://localhost:80 {
 	@api {
-		path /upload/*
+		path /init-upload/*
+		path /finish-upload/*
 		path /mkdir/*
 		path /delete/*
 		path /rename/*

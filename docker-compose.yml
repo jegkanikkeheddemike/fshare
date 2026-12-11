@@ -7,10 +7,14 @@ services:
       - ./fshare-backend:/app
       - ./migration:/migration
       - ./data:/data
-    networks:
-    - fshare-internal
     environment:
       DATABASE_URL: postgres://fshare:fshare-password@postgres:5432/fshare-md
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: secret-dev-password
+      S3_BUCKET: fshare
+      S3_ENDPOINT: http://storage:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:8333
+      DATA_DIR: "./data"
 
   web:
     build:
@@ -19,8 +23,6 @@ services:
     volumes:
       - ./fshare-web:/app
     command: npm run dev -- --host 0.0.0.0
-    networks:
-    - fshare-internal
 
   postgres:
     image: postgres:latest
@@ -28,26 +30,32 @@ services:
       POSTGRES_USER: fshare
       POSTGRES_PASSWORD: fshare-password
       POSTGRES_DB: fshare-md
-    networks:
-    - fshare-internal
     ports:
     - "5432:5432"
+    volumes:
+    - "postgres-data:/var/lib/postgresql"
   
   caddy:
     image: caddy:2
     restart: unless-stopped
-    networks:
-    - fshare-internal
     ports:
       - "8080:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
+  
+  storage:
+    image: chrislusf/seaweedfs:latest
+    environment:
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: secret-dev-password
+      S3_BUCKET: fshare
+    restart: unless-stopped
+    volumes:
+      - "seaweedfs-data:/data"
+    ports:
+    - "8333:8333"
+    - "12535:12535"
 
 volumes:
-  caddy-data:
-  caddy-config:
-
-networks:
-  fshare-internal:
+  postgres-data:
+  seaweedfs-data:

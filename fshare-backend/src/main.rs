@@ -2,7 +2,6 @@ use std::{env, ops::Deref, sync::Arc};
 
 use axum::{
     Router,
-    extract::DefaultBodyLimit,
     routing::{get, post},
 };
 use axum_anyhow::ApiError;
@@ -18,11 +17,15 @@ use tracing::error;
 
 mod access_key_utils;
 mod db;
-mod entry_data;
+mod entries;
+mod storage;
 
 #[derive(Debug, Clone)]
 pub struct AppState {
     db: DatabaseConnection,
+    s3_bucket: &'static str,
+    s3_client: aws_sdk_s3::Client,
+    s3_public_client: aws_sdk_s3::Client,
 }
 
 pub fn not_found() -> ApiError {
@@ -53,6 +56,7 @@ async fn main() {
             error!("Internal error: {err:#?}");
         }
     });
+    let (s3_client, s3_public_client) = storage::get_clients().await;
 
     let db_fut = tokio::spawn(async {
         Database::connect(env::var("DATABASE_URL").unwrap().deref())
@@ -70,6 +74,8 @@ async fn main() {
     });
 
     let db = db_fut.await.unwrap();
+    let s3_bucket: &'static str = env::var("S3_BUCKET").unwrap().leak();
+
     #[cfg(not(debug_assertions))]
     {
         migration::Migrator::up(&db, None).await.unwrap();
@@ -88,15 +94,20 @@ async fn main() {
 
     let keycloak_auth_instance = keycloak_auth_instance_fut.await.unwrap();
 
-    let appstate = AppState { db };
+    let appstate = AppState {
+        db,
+        s3_client,
+        s3_bucket,
+        s3_public_client,
+    };
 
     let app = Router::new()
-        .route("/upload/{*path}", post(entry_data::upload))
-        .layer(DefaultBodyLimit::max(2_000_000_000))
-        .route("/mkdir/{*path}", post(entry_data::mkdir))
-        .route("/delete/{*path}", post(entry_data::delete))
-        .route("/rename/{*path}", post(entry_data::rename))
-        .route("/move/{*path}", post(entry_data::move_entry))
+        .route("/init-upload/{*path}", post(entries::file::init_upload))
+        .route("/finish-upload/{*path}", post(entries::file::finish_upload))
+        .route("/mkdir/{*path}", post(entries::dir::mkdir))
+        .route("/delete/{*path}", post(entries::operations::delete))
+        .route("/rename/{*path}", post(entries::operations::rename))
+        .route("/move/{*path}", post(entries::operations::move_entry))
         // .route("/access_key/{*path}", post(access_keys::new_access_key))
         .layer(
             KeycloakAuthLayer::<String>::builder()
@@ -105,10 +116,10 @@ async fn main() {
                 .expected_audiences(vec!["account".to_string()])
                 .build(),
         )
-        .route("/thumbnail/{*path}", get(entry_data::get_thumbnail))
-        .route("/file/{*path}", get(entry_data::get_file))
-        .route("/dir/", get(entry_data::get_root_dir))
-        .route("/dir/{*path}", get(entry_data::get_dir))
+        .route("/thumbnail/{*path}", get(entries::file::get_thumbnail))
+        .route("/file/{*path}", get(entries::file::get_file))
+        .route("/dir/", get(entries::dir::get_root_dir))
+        .route("/dir/{*path}", get(entries::dir::get_dir))
         .layer(
             KeycloakAuthLayer::<String>::builder()
                 .instance(keycloak_auth_instance.clone())

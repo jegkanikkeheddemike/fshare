@@ -13,11 +13,17 @@ type DirEntry = {
     relative_name: string,
     is_dir: boolean,
     mime: string | null,
-    loading: true | null,
     access_key: string | null,
+    has_thumbnail: boolean,
+    is_pending: boolean
 }
 type DirContent = {
     entries: DirEntry[]
+}
+
+type UploadInfo = {
+    reference_id: string;
+    upload_url: string;
 }
 
 
@@ -80,10 +86,11 @@ export const BrowsePage = () => {
         setDirContent({
             entries: [...dirContent.entries, {
                 is_dir: true,
-                loading: true,
+                is_pending: true,
                 mime: null,
                 relative_name: name,
-                access_key: null
+                access_key: null,
+                has_thumbnail: false,
             }]
         })
 
@@ -100,7 +107,7 @@ export const BrowsePage = () => {
 
     const deleteItem = useCallback(async (relativeName: string) => {
 
-        dirContent!.entries.find(e => e.relative_name === relativeName)!.loading = true;
+        dirContent!.entries.find(e => e.relative_name === relativeName)!.is_pending = true;
         setDirContent({ entries: [...dirContent!.entries] });
 
         const resp = await api(`/delete/${path}${relativeName}`, { method: "post" });
@@ -112,7 +119,7 @@ export const BrowsePage = () => {
     }, [path, loadContent, dirContent, setDirContent]);
 
     const renameItem = useCallback(async (relativeName: string, newName: string) => {
-        dirContent!.entries.find(e => e.relative_name === relativeName)!.loading = true;
+        dirContent!.entries.find(e => e.relative_name === relativeName)!.is_pending = true;
         setDirContent({ entries: [...dirContent!.entries] });
 
         const resp = await api(`/rename/${path}${relativeName}`, {
@@ -153,26 +160,35 @@ export const BrowsePage = () => {
 
         try {
             await Promise.all(
-                Array.from(event.target.files).map(file =>
-                    api(`/upload/${path}${file.name}`, {
+                Array.from(event.target.files).map(async file => {
+                    const resp = await api(`/init-upload/${path}${file.name}`, {
                         method: "POST",
-                        body: file,
-                        headers: {
-                            "Content-Type":
-                                file.type || "application/octet-stream",
-                            "X-Filename": file.name,
-                        },
-                    }).then(async (resp) => {
-                        if (!resp.ok) {
-                            const err = await resp.json();
-                            console.error(`Failed to upload file ${file.name}:`, err);
-                            setUploadingFiles(prev => prev?.map(f => f.name === file.name ? { ...f, status: "failed", error: err.detail } : f) || null);
-                        } else {
-                            setUploadingFiles(prev => prev?.map(f => f.name === file.name ? { ...f, status: "finished" } : f) || null);
-                            loadContent();
-                        }
+                    });
+                    if (!resp.ok) {
+                        const err = await resp.json();
+                        console.error(`Failed to upload file ${file.name}:`, err);
+                        setUploadingFiles(prev => prev?.map(f => f.name === file.name ? { ...f, status: "failed", error: err.detail } : f) || null);
+                        return;
+                    }
 
-                    })
+                    const { upload_url, reference_id } = (await resp.json() as UploadInfo);
+
+                    const upload_resp = await fetch(upload_url, { method: "put", body: file });
+                    if (!upload_resp.ok) {
+                        const err = await resp.text();
+                        console.error(`Failed to upload file ${file.name}:`, err);
+                        setUploadingFiles(prev => prev?.map(f => f.name === file.name ? { ...f, status: "failed", error: err } : f) || null);
+                        return;
+                    }
+                    const finalize_resp = await api(`/finish-upload/${path}${file.name}?reference_id=${reference_id}`, { method: "post" });
+                    console.log("FINALIZE:", finalize_resp);
+                    if (!finalize_resp.ok) {
+                        console.error(`Failed to finalize file upload`);
+                    }
+                    setUploadingFiles(prev => prev?.map(f => f.name === file.name ? { ...f, status: "finished" } : f) || null);
+                    loadContent();
+                }
+
                 )
             );
         } catch (e) {
@@ -251,7 +267,7 @@ const DirEntry = (props: DirEntryProps) => {
     const [thumbnail, setThumbnail] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!entry.is_dir) {
+        if (entry.has_thumbnail) {
             api(`/thumbnail/${dir_path}${entry.relative_name}`).then(async (resp) => {
                 if (resp.ok) {
                     const blob = await resp.blob();
@@ -259,7 +275,7 @@ const DirEntry = (props: DirEntryProps) => {
                 }
             });
         }
-    }, [entry.is_dir, entry.relative_name, dir_path])
+    }, [entry.relative_name, dir_path, entry.has_thumbnail])
 
 
     const createPublicLink = useCallback((duration: number) => {
@@ -338,7 +354,7 @@ const DirEntry = (props: DirEntryProps) => {
         </div>
     </div>
 
-    if (entry.loading) {
+    if (entry.is_pending) {
         return <Disabled disabled>
             {content}
         </Disabled>
