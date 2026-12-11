@@ -110,10 +110,13 @@ pub async fn get_storage_response(
 
     let content_range = object.content_range().map(str::to_string);
     let length = object.content_length();
-    let content_type = object
-        .content_type()
-        .unwrap_or("application/octet-stream")
-        .to_string();
+    let content_type = match object.content_type() {
+        Some("application/octet-stream") | None => mime_guess::from_path(key)
+            .first()
+            .map(|g| g.essence_str().to_string())
+            .unwrap_or_else(|| "application/octet-stream".to_string()),
+        Some(content_type) => content_type.to_string(),
+    };
 
     let status = if content_range.is_some() {
         StatusCode::PARTIAL_CONTENT
