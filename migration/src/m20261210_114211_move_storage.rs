@@ -39,7 +39,7 @@ impl MigrationTrait for Migration {
         let entries = conn
             .query_all_raw(raw_sql!(
                 Postgres,
-                "select storage_path, thumbnail_path from entries"
+                "select storage_path, thumbnail_path from entries where is_dir = false and storage_path is not null"
             ))
             .await?;
 

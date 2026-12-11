@@ -14,8 +14,6 @@ services:
       S3_BUCKET: fshare
       S3_ENDPOINT: http://storage:8333
       S3_PUBLIC_ENDPOINT: http://localhost:8333
-      DATA_DIR: "./data"
-
   web:
     build:
       context: .
