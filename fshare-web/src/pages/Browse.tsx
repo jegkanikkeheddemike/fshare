@@ -151,8 +151,6 @@ export const BrowsePage = () => {
         loadContent();
     }, [path, loadContent])
 
-    console.log("UPLOAD STATUS:",uploadingFiles);
-
     const uploadFiles = async (
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
@@ -189,8 +187,6 @@ export const BrowsePage = () => {
                         }
                     });
 
-                    console.log("UPLOAD STATUSCODE:",upload_resp.statusText);
-
                     if (upload_resp.statusText !== "OK") {
                         const err = await upload_resp.data;
                         console.error(`Failed to upload file ${file.name}:`, err);
@@ -198,7 +194,6 @@ export const BrowsePage = () => {
                         return;
                     }
                     const finalize_resp = await api(`/finish-upload/${path}${file.name}?reference_id=${reference_id}`, { method: "post" });
-                    console.log("FINALIZE:", finalize_resp);
                     if (!finalize_resp.ok) {
                         console.error(`Failed to finalize file upload`);
                     }
