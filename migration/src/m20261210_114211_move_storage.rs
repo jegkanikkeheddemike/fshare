@@ -59,10 +59,16 @@ impl MigrationTrait for Migration {
             file_path.push(data_dir);
             file_path.push(&storage_path);
 
+            let stream = ByteStream::from_path(file_path).await;
+            let Ok(data) = stream else {
+                println!("{storage_path} DOES NOT EXIST ON DISK. SKIPPING");
+                return;
+            };
+
             let req = client
                 .put_object()
                 .bucket(bucket)
-                .body(ByteStream::from_path(file_path).await.unwrap())
+                .body(data)
                 .key(&storage_path);
             req.send().await.unwrap();
 
