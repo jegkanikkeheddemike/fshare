@@ -99,8 +99,8 @@ export const BrowsePage = () => {
         const resp = await api(`/mkdir/${path}${name}`, { method: "post" });
         if (!resp.ok) {
 
-            alert(`Failed to create directory ${name}`);
             console.log("Failed to create dir:", await resp.json());
+            alert(`Failed to create directory ${name}`);
         }
         loadContent();
 
