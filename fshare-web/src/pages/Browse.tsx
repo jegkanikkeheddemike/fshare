@@ -100,7 +100,7 @@ export const BrowsePage = () => {
         if (!resp.ok) {
 
             console.log("Failed to create dir:", await resp.json());
-            alert(`Failed to create directory ${name}`);
+            alert(`Failed to create directory ${name}!`);
         }
         loadContent();
 
