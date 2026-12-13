@@ -27,6 +27,7 @@ pub async fn get_root_dir(
     if let KeycloakAuthStatus::Success(_) = auth {
         dir.entries.push(EntryInfo {
             relative_name: "My Files".to_string(),
+            parent_dir: "".to_string(),
             is_dir: true,
             mime: None,
             access_key: None,
@@ -83,6 +84,7 @@ pub async fn get_dir(
 
             Ok(EntryInfo {
                 relative_name: e.name,
+                parent_dir: e.dir,
                 is_dir: e.is_dir,
                 mime,
                 access_key,

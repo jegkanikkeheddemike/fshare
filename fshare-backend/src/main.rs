@@ -1,7 +1,8 @@
 use std::{env, ops::Deref, sync::Arc};
 
 use axum::{
-    Router, routing::{get, head, post},
+    Router,
+    routing::{get, head, post},
 };
 use axum_anyhow::ApiError;
 use axum_keycloak_auth::{
@@ -115,6 +116,7 @@ async fn main() {
                 .expected_audiences(vec!["account".to_string()])
                 .build(),
         )
+        .route("/search", get(entries::search::search_entries))
         .route("/thumbnail/{*path}", get(entries::file::get_thumbnail))
         .route("/file/{*path}", get(entries::file::get_file))
         .route("/file/{*path}", head(entries::file::head_file))

@@ -5,19 +5,13 @@ import { Icon } from "@fluentui/react";
 import { FileIconType, getFileTypeIconProps } from "@fluentui/react-file-type-icons";
 import { Disabled } from "../components/Disabled";
 import { Header } from "../components/Header";
+import { type DirEntry } from "../shared/dirEntry";
 
 import meatball from "../assets/meatball.svg"
 import { useAuth } from "react-oidc-context";
 import axios from "axios";
 
-type DirEntry = {
-    relative_name: string,
-    is_dir: boolean,
-    mime: string | null,
-    access_key: string | null,
-    has_thumbnail: boolean,
-    is_pending: boolean
-}
+
 type DirContent = {
     entries: DirEntry[]
 }
@@ -88,6 +82,7 @@ export const BrowsePage = () => {
         setDirContent({
             entries: [...dirContent.entries, {
                 is_dir: true,
+                parent_dir: path,
                 is_pending: true,
                 mime: null,
                 relative_name: name,

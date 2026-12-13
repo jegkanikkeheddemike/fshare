@@ -3,18 +3,14 @@ use axum_keycloak_auth::{
     KeycloakAuthStatus,
     decode::{KeycloakToken, ProfileAndEmail},
 };
-use sea_orm::{
-    ColumnTrait, Condition ,
-};
+use sea_orm::{ColumnTrait, Condition};
 
-use crate::{
-    db::{ entries},
-};
-
+use crate::db::entries;
 
 pub mod dir;
 pub mod file;
 pub mod operations;
+pub mod search;
 
 const STATUS_PENDING: &'static str = "PENDING";
 const STATUS_READY: &'static str = "READY";
@@ -65,6 +61,7 @@ fn assert_logged_in(auth: &AuthStatus) -> ApiResult<&KeycloakToken<String, Profi
 #[derive(Debug, serde::Serialize)]
 pub struct EntryInfo {
     relative_name: String,
+    parent_dir: String,
     is_dir: bool,
     mime: Option<String>,
     access_key: Option<String>,
@@ -72,8 +69,23 @@ pub struct EntryInfo {
     is_pending: bool,
 }
 
+impl From<entries::Model> for EntryInfo {
+    fn from(value: entries::Model) -> Self {
+        EntryInfo {
+            relative_name: value.name,
+            parent_dir: value.dir,
+            is_dir: value.is_dir,
+            mime: mime_guess::from_path(value.storage_path.as_deref().unwrap_or("default"))
+                .first()
+                .map(|g| g.essence_str().to_string()),
+            access_key: None,
+            has_thumbnail: value.thumbnail_path.is_some(),
+            is_pending: value.status != STATUS_READY,
+        }
+    }
+}
+
 #[derive(Debug, serde::Serialize)]
 pub struct DirInfo {
     entries: Vec<EntryInfo>,
 }
-

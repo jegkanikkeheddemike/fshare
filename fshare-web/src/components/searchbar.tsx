@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import { api } from "../api";
+import { type DirEntry } from "../shared/dirEntry";
+import { Link } from "react-router";
+import { Spinner } from "@fluentui/react";
+import { useClickAway } from "../shared/useClickAway";
+
+export const SearchBar = () => {
+
+    const [query, setQuery] = useState("");
+    const queryRef = useRef(query);
+    const [showResults, setShowResults] = useState(false);
+
+    useEffect(() => {
+        queryRef.current = query;
+
+    }, [query])
+
+    const [loadingCount, setLoadingCount] = useState(0);
+    const isLoading = loadingCount > 0;
+
+    const [searchResult, setSearchResult] = useState<DirEntry[]>([]);
+
+    const searchContainterRef = useRef<HTMLDivElement | null>(null);
+
+    const removeResultFocus = useCallback(() => {
+        setShowResults(false);
+    }, [setShowResults])
+    useClickAway(searchContainterRef, removeResultFocus);
+
+
+    useEffect(() => {
+
+        setTimeout(async () => {
+
+            // Wait 100 ms, then check if the search query is still the same
+            // if yes, then send request
+            if (query !== queryRef.current) {
+                console.log("QUERY HAS CHANGED. ABORT!!");
+                return;
+            }
+
+            if (!query) {
+                console.log("QUERY IS NOTHING BURGER. IGNORE!");
+                setSearchResult([]);
+                return;
+            }
+
+            setLoadingCount(c => c + 1);
+            try {
+
+                const resp = await api(`/search?q=${query}`);
+                if (!resp.ok) {
+                    console.error("SEARCH ERROR", resp);
+                    return;
+                }
+                const { entries } = await resp.json();
+                setSearchResult(entries);
+                setShowResults(true);
+            } catch (error) {
+                console.error(error);
+            } finally {
+                setLoadingCount(c => c - 1);
+            }
+        }, 100);
+    }, [query, setLoadingCount, setSearchResult]);
+
+    return <div className="flex flex-row h-full items-center">
+        <div className="relative h-14 flex flex-row items-center" ref={searchContainterRef}>
+            <input
+                className="p-3 bg-amber-50 h-full min-w-80"
+                onChange={i => setQuery(i.target.value)} placeholder="search files..."
+                onFocus={() => setShowResults(true)}
+            />
+            {searchResult.length > 0 && showResults &&
+                <div className="absolute left-0 min-w-80 w-fit top-full bg-amber-50 my-1 z-50 p-1">
+                    {searchResult.map(r => <Link to={`/browse/${r.parent_dir}`} onClick={() => setShowResults(false)}
+                        id={r.parent_dir + "/" + r.relative_name}
+                    ><div
+                        className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-col">
+                            <p className="">
+                                {r.relative_name}
+                            </p>
+                            <p className="text-sm text-gray-700 italic">
+                                {r.parent_dir}
+                            </p>
+                        </div>
+                    </Link>
+                    )}
+                </div>
+            }
+        </div>
+        <Spinner className={isLoading ? "" : "invisible"} />
+    </div>
+}
+
