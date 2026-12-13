@@ -75,7 +75,7 @@ export const SearchBar = () => {
             />
             {searchResult.length > 0 && showResults &&
                 <div
-                    className="absolute left-0 min-w-80 w-fit top-full bg-amber-50 my-1 z-50 p-1 overflow-y-scroll max-h-96"
+                    className="absolute left-0 min-w-80  w-fit top-full bg-amber-50 my-1 z-50 p-1 overflow-y-scroll max-h-96"
                     onClick={() => setShowResults(false)}
                 >
                     {searchResult.map(r => <Link to={r.is_dir ? `/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
@@ -85,7 +85,7 @@ export const SearchBar = () => {
                         <div className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-row">
                             <div className="flex flex-col justify-between w-full">
 
-                                <p className="">
+                                <p className="mr-2 text-wrap max-w-72">
                                     {r.relative_name}
                                 </p>
                                 <p className="text-sm text-gray-700 italic">

@@ -4,7 +4,6 @@ use axum::{
 };
 use axum_anyhow::ApiResult;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-use tracing::info;
 
 use crate::{
     AppState,
