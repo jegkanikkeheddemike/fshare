@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use axum::{
     Extension, Json,
     extract::{Query, State},
@@ -34,19 +32,13 @@ pub async fn search_entries(
         return Ok(Json(SearchResult { entries: vec![] }));
     }
 
-    info!("raw query: {query_str}");
-
     let mut query = String::from("%");
     for part in query_str.split_whitespace() {
         query.push_str(part);
         query.push('%');
     }
-    info!("parsed query: {query}");
 
     let ownerlist = get_ownerlist(&auth);
-
-
-    tokio::time::sleep(Duration::from_secs(1)).await;
 
     let entries = entries::Entity::find()
         .filter(ownerlist)
