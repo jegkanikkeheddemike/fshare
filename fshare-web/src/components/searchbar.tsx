@@ -73,17 +73,25 @@ export const SearchBar = () => {
                 onFocus={() => setShowResults(true)}
             />
             {searchResult.length > 0 && showResults &&
-                <div className="absolute left-0 min-w-80 w-fit top-full bg-amber-50 my-1 z-50 p-1">
-                    {searchResult.map(r => <Link to={`/browse/${r.parent_dir}`} onClick={() => setShowResults(false)}
+                <div
+                    className="absolute left-0 min-w-80 w-fit top-full bg-amber-50 my-1 z-50 p-1 overflow-y-scroll max-h-96"
+                    onClick={() => setShowResults(false)}
+                >
+                    {searchResult.map(r => <Link to={r.is_dir ?`/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
                         id={r.parent_dir + "/" + r.relative_name}
-                    ><div
-                        className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-col">
-                            <p className="">
-                                {r.relative_name}
-                            </p>
-                            <p className="text-sm text-gray-700 italic">
-                                {r.parent_dir}
-                            </p>
+                    >
+                        <div className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-row">
+                            <div className="flex flex-col justify-between w-full">
+
+                                <p className="">
+                                    {r.relative_name}
+                                </p>
+                                <p className="text-sm text-gray-700 italic">
+                                    /{r.parent_dir ? r.parent_dir + "/" : ""}
+                                    {r.is_dir && <>{r.relative_name}/</>}
+                                </p>
+                            </div>
+                            {r.has_thumbnail && <img className="max-w-14" src={`/thumbnail/${r.parent_dir}/${r.relative_name}`} />}
                         </div>
                     </Link>
                     )}

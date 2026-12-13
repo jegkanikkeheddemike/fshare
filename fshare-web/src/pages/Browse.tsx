@@ -275,14 +275,14 @@ const DirEntry = (props: DirEntryProps) => {
 
     useEffect(() => {
         if (entry.has_thumbnail) {
-            api(`/thumbnail/${dir_path}${entry.relative_name}`).then(async (resp) => {
+            api(`/thumbnail/${entry.parent_dir}/${entry.relative_name}`).then(async (resp) => {
                 if (resp.ok) {
                     const blob = await resp.blob();
                     setThumbnail(URL.createObjectURL(blob));
                 }
             });
         }
-    }, [entry.relative_name, dir_path, entry.has_thumbnail])
+    }, [entry.relative_name, entry.parent_dir, entry.has_thumbnail])
 
 
     const createPublicLink = useCallback((duration: number) => {
@@ -371,7 +371,7 @@ const DirEntry = (props: DirEntryProps) => {
         return <Link to={entry.relative_name + "/"}>{content}</Link>
     } else {
         const access_key_part = entry.access_key ? `?access_key=${entry.access_key}` : "";
-        return <a href={`/file/${dir_path + entry.relative_name}${access_key_part}`}>{content}</a>;
+        return <a href={`/file/${entry.parent_dir}/${entry.relative_name}${access_key_part}`}>{content}</a>;
     }
 }
 

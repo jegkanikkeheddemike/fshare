@@ -13,7 +13,7 @@ services:
       AWS_SECRET_ACCESS_KEY: secret-dev-password
       S3_BUCKET: fshare
       S3_ENDPOINT: http://storage:8333
-      S3_PUBLIC_ENDPOINT: http://localhost:8333
+      S3_PUBLIC_ENDPOINT: http://127.0.0.1:8333
       S3_USE_LEGACY_ENDPOINT_FORMAT: true
 
   web:
