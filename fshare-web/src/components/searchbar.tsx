@@ -69,7 +69,7 @@ export const SearchBar = () => {
     return <div className="flex flex-row h-full items-center">
         <div className="relative h-14 flex flex-row items-center" ref={searchContainterRef}>
             <input
-                className="p-3 bg-amber-50 h-full min-w-80"
+                className="p-3 bg-amber-50 h-full min-w-80 rounded"
                 onChange={i => setQuery(i.target.value)} placeholder="search files..."
                 onFocus={() => setShowResults(true)}
             />
@@ -80,6 +80,7 @@ export const SearchBar = () => {
                 >
                     {searchResult.map(r => <Link to={r.is_dir ? `/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
                         id={r.parent_dir + "/" + r.relative_name}
+                        state={{ highlight: r.relative_name }}
                     >
                         <div className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-row">
                             <div className="flex flex-col justify-between w-full">

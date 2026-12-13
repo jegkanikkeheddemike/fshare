@@ -34,8 +34,8 @@ export const Header = () => {
             </h1>}
 
         </div>
-        <SearchBar/>
         <div className="h-full flex flex-row items-center">
+        <SearchBar/>
             {!auth.isAuthenticated &&
                 <button className="px-4 py-2 m-2 rounded bg-gray-400 hover:bg-gray-500 hover:cursor-pointer" onClick={() => {
                     auth.signinRedirect({ state: { returnTo: window.location.pathname } })

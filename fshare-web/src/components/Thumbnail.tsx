@@ -22,14 +22,13 @@ export const Thumbnail = (props: ThumbnailProps) => {
                     setUrl(URL.createObjectURL(blob));
                 }
             });
-
         }
     }, [entry.has_thumbnail, entry.parent_dir, entry.access_key, entry.relative_name])
 
     if (url) {
-        return <img 
-            src={url} 
-            className={size === "small" ? "max-w-14 p-1 rounded-lg" : "max-w-36 rounded-xl p-2"} 
+        return <img
+            src={url}
+            className={size === "small" ? "max-w-14 rounded-md" : "max-w-32 rounded-lg"}
         />
     }
     return <></>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { api, type ApiError } from "../api";
 import { Icon } from "@fluentui/react";
 import { FileIconType, getFileTypeIconProps } from "@fluentui/react-file-type-icons";
@@ -270,6 +270,10 @@ const DirEntry = (props: DirEntryProps) => {
 
     const auth = useAuth();
 
+    const location = useLocation();
+
+    const isHighlighted = location.state?.highlight === entry.relative_name;
+
     const [meatballHover, setMeatballHover] = useState(false);
 
     const [thumbnail, setThumbnail] = useState<string | null>(null);
@@ -301,7 +305,7 @@ const DirEntry = (props: DirEntryProps) => {
 
 
 
-    const content = <div className={`w-64 h-24 bg-white ${!meatballHover ? "hover:bg-gray-100" : ""} rounded-xl m-4 flex flex-row justify-between`} >
+    const content = <div className={`w-72 h-24 bg-white ${!meatballHover ? "hover:bg-gray-100" : ""} rounded-xl m-4 flex flex-row justify-between ${isHighlighted ? "border-amber-500 border-2 border-solid" : ""}`} >
         {thumbnail && <div className="overflow-hidden flex justify-center items-center p-1 max-w-36"><Thumbnail entry={entry} size="large" /></div>}
         {!thumbnail && !entry.is_dir && entry.mime && <Icon  {...getFileTypeIconProps({ extension: entry.mime?.split("/")[1], size: 96 })} />}
         {!thumbnail && !entry.is_dir && !entry.mime && <Icon {...getFileTypeIconProps({ type: FileIconType.genericFile, size: 96 })} />}
