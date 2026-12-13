@@ -10,6 +10,7 @@ import { type DirEntry } from "../shared/dirEntry";
 import meatball from "../assets/meatball.svg"
 import { useAuth } from "react-oidc-context";
 import axios from "axios";
+import { Thumbnail } from "../components/Thumbnail";
 
 
 type DirContent = {
@@ -301,7 +302,7 @@ const DirEntry = (props: DirEntryProps) => {
 
 
     const content = <div className={`w-64 h-24 bg-white ${!meatballHover ? "hover:bg-gray-100" : ""} rounded-xl m-4 flex flex-row justify-between`} >
-        {thumbnail && <div className="overflow-hidden flex justify-center items-center p-1 max-w-36"><img src={thumbnail} className={`rounded-xl`} /></div>}
+        {thumbnail && <div className="overflow-hidden flex justify-center items-center p-1 max-w-36"><Thumbnail entry={entry} size="large" /></div>}
         {!thumbnail && !entry.is_dir && entry.mime && <Icon  {...getFileTypeIconProps({ extension: entry.mime?.split("/")[1], size: 96 })} />}
         {!thumbnail && !entry.is_dir && !entry.mime && <Icon {...getFileTypeIconProps({ type: FileIconType.genericFile, size: 96 })} />}
         {entry.is_dir && entry.relative_name === "My Files" && <img src="/locked-folder.svg"></img>}
@@ -371,7 +372,8 @@ const DirEntry = (props: DirEntryProps) => {
         return <Link to={entry.relative_name + "/"}>{content}</Link>
     } else {
         const access_key_part = entry.access_key ? `?access_key=${entry.access_key}` : "";
-        return <a href={`/file/${entry.parent_dir}/${entry.relative_name}${access_key_part}`}>{content}</a>;
+        const parent_part = entry.parent_dir ? `/${entry.parent_dir}` : "";
+        return <a href={`/file${parent_part}/${entry.relative_name}${access_key_part}`}>{content}</a>;
     }
 }
 

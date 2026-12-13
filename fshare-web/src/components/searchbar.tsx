@@ -4,6 +4,7 @@ import { type DirEntry } from "../shared/dirEntry";
 import { Link } from "react-router";
 import { Spinner } from "@fluentui/react";
 import { useClickAway } from "../shared/useClickAway";
+import { Thumbnail } from "./Thumbnail";
 
 export const SearchBar = () => {
 
@@ -77,7 +78,7 @@ export const SearchBar = () => {
                     className="absolute left-0 min-w-80 w-fit top-full bg-amber-50 my-1 z-50 p-1 overflow-y-scroll max-h-96"
                     onClick={() => setShowResults(false)}
                 >
-                    {searchResult.map(r => <Link to={r.is_dir ?`/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
+                    {searchResult.map(r => <Link to={r.is_dir ? `/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
                         id={r.parent_dir + "/" + r.relative_name}
                     >
                         <div className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-row">
@@ -91,7 +92,7 @@ export const SearchBar = () => {
                                     {r.is_dir && <>{r.relative_name}/</>}
                                 </p>
                             </div>
-                            {r.has_thumbnail && <img className="max-w-14" src={`/thumbnail/${r.parent_dir}/${r.relative_name}`} />}
+                            <Thumbnail entry={r} size="small" />
                         </div>
                     </Link>
                     )}
