@@ -63,17 +63,17 @@ export const SearchBar = () => {
         }, 100);
     }, [query, setLoadingCount, setSearchResult]);
 
-    return <div className="mx-5 flex flex-row h-full items-center">
-        <div className="relative h-14 flex flex-row items-center" ref={searchContainterRef}>
+    return <div className="mx-5 flex flex-1 flex-row h-full items-center">
+        <div className="relative h-14 flex w-fulls flex-row items-center" ref={searchContainterRef}>
             <input
-                className="p-3 bg-amber-50 h-full min-w-80 rounded outline-solid outline-amber-500 outline-0 focus:outline-2"
+                className="p-3 bg-amber-50 h-full rounded outline-solid outline-amber-500 outline-0 focus:outline-2"
                 onChange={i => setQuery(i.target.value)} placeholder="search files..."
                 onFocus={() => setShowResults(true)}
             />
             <Spinner className={"absolute right-3 " + (isLoading ? "" : " invisible")} />
             {searchResult.length > 0 && showResults &&
                 <div
-                    className="absolute left-0 min-w-80  w-fit top-full bg-amber-50 my-1 z-50 p-1 overflow-y-scroll max-h-96 rounded-md"
+                    className="absolute left-0 max-w-80  w-fit top-full bg-amber-50 my-1 z-50 p-1 overflow-y-scroll max-h-96 rounded-md"
                     onClick={() => setShowResults(false)}
                 >
                     {searchResult.map(r => <Link key={r.parent_dir+"/"+r.relative_name} to={r.is_dir ? `/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
@@ -83,7 +83,7 @@ export const SearchBar = () => {
                         <div className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-row">
                             <div className="flex flex-col justify-between w-full">
 
-                                <p className="mr-2 text-wrap max-w-72">
+                                <p className="mr-2 text-wrap max-w-56">
                                     {r.relative_name}
                                 </p>
                                 <p className="text-sm text-gray-700 italic">
