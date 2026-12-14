@@ -10,13 +10,21 @@ use sea_orm::{
     ColumnTrait, EntityTrait, QueryFilter, QueryOrder,
     sqlx::types::chrono,
 };
+use tracing::info;
 use uuid::Uuid;
 
 use crate::{
-    AppState, access_key_utils, db::entries, entries::{
-        AuthStatus, DirInfo, EntryInfo, OWNERTYPE_PUBLIC, OWNERTYPE_USER, STATUS_READY, assert_logged_in, get_ownerlist, split_name,
-    }, not_found,
+    AppState, access_key_utils,
+    db::entries,
+    entries::{
+        AuthStatus, DirInfo, EntryInfo, OWNERTYPE_OIDC_GROUP, OWNERTYPE_PUBLIC, OWNERTYPE_USER,
+        STATUS_READY, assert_logged_in, get_groups, get_ownerlist, split_name,
+    },
+    not_found,
 };
+
+const MY_FILES: &'static str = "My Files";
+const MY_GROUPS: &'static str = "My Groups";
 
 pub async fn get_root_dir(
     appstate: State<AppState>,
@@ -24,16 +32,32 @@ pub async fn get_root_dir(
 ) -> ApiResult<Json<DirInfo>> {
     let Json(mut dir) = get_dir(appstate, Path("".into()), Extension(auth.clone())).await?;
 
-    if let KeycloakAuthStatus::Success(_) = auth {
+    info!("GETTING ROOT DIR!");
+
+    if let KeycloakAuthStatus::Success(token) = auth {
+        info!("HAS KC INFO!");
         dir.entries.push(EntryInfo {
-            relative_name: "My Files".to_string(),
+            relative_name: MY_FILES.to_string(),
             parent_dir: "".to_string(),
             is_dir: true,
             mime: None,
             access_key: None,
             has_thumbnail: false,
             is_pending: false,
+            is_private_root: true,
         });
+        if token.extra.groups.is_some() {
+            dir.entries.push(EntryInfo {
+                relative_name: MY_GROUPS.to_string(),
+                parent_dir: "".to_string(),
+                is_dir: true,
+                mime: None,
+                access_key: None,
+                has_thumbnail: false,
+                is_pending: false,
+                is_private_root: true,
+            });
+        }
     }
 
     return Ok(Json(dir));
@@ -59,6 +83,24 @@ pub async fn get_dir(
     Extension(auth): Extension<AuthStatus>,
 ) -> ApiResult<Json<DirInfo>> {
     let dir_name = dir_name.trim_matches('/');
+
+    if dir_name == MY_GROUPS {
+        return Ok(Json(DirInfo {
+            entries: get_groups(&auth)
+                .into_iter()
+                .map(|g| EntryInfo {
+                    relative_name: g,
+                    parent_dir: "My Groups".to_string(),
+                    is_dir: true,
+                    mime: None,
+                    access_key: None,
+                    has_thumbnail: false,
+                    is_pending: false,
+                    is_private_root: true,
+                })
+                .collect(),
+        }));
+    }
 
     let db_entries = get_dir_entries(&appstate, dir_name, &auth).await?;
 
@@ -90,6 +132,7 @@ pub async fn get_dir(
                 access_key,
                 has_thumbnail: e.thumbnail_path.is_some(),
                 is_pending: e.status != STATUS_READY,
+                is_private_root: false,
             })
         }))
         .await;
@@ -104,11 +147,25 @@ pub async fn get_dir_info(
     appstate: &AppState,
     auth: &AuthStatus,
 ) -> ApiResult<(String, String)> {
-    match path {
+    let mut paths_parts = path.split('/');
+    match paths_parts.next().expect("Will always have minimum 1 item") {
         "" => Ok((OWNERTYPE_PUBLIC.to_string(), OWNERTYPE_PUBLIC.to_string())),
-        "My Files" => {
+        MY_FILES => {
             let token = assert_logged_in(auth)?;
             Ok((token.subject.clone(), OWNERTYPE_USER.to_string()))
+        }
+        MY_GROUPS => {
+            let Some(group_name) = paths_parts.next() else {
+                return Err(axum_anyhow::forbidden(
+                    "Cannot write to this dir.",
+                    "The 'My Groups' directory cannot be directly written to. You must write to a sub-dir.",
+                ));
+            };
+            let groups = get_groups(auth);
+            let Some(group) = groups.into_iter().find(|g| g == group_name) else {
+                return Err(not_found());
+            };
+            Ok((group, OWNERTYPE_OIDC_GROUP.to_string()))
         }
         _ => {
             let (parent_dir, parent_name) = split_name(path);

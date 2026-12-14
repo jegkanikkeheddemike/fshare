@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { DirEntry } from "../shared/dirEntry";
+import type { DirEntry } from "../shared/DirEntry";
 import { api } from "../api";
 
 

@@ -15,6 +15,8 @@ use sea_orm::{Database, DatabaseConnection};
 use tower_http::trace::TraceLayer;
 use tracing::error;
 
+use crate::entries::UserInfo;
+
 mod access_key_utils;
 mod db;
 mod entries;
@@ -120,10 +122,10 @@ async fn main() {
         .route("/thumbnail/{*path}", get(entries::file::get_thumbnail))
         .route("/file/{*path}", get(entries::file::get_file))
         .route("/file/{*path}", head(entries::file::head_file))
-        .route("/dir/", get(entries::dir::get_root_dir))
         .route("/dir/{*path}", get(entries::dir::get_dir))
+        .route("/dir/", get(entries::dir::get_root_dir))
         .layer(
-            KeycloakAuthLayer::<String>::builder()
+            KeycloakAuthLayer::<String, UserInfo>::builder()
                 .instance(keycloak_auth_instance.clone())
                 .passthrough_mode(PassthroughMode::Pass)
                 .expected_audiences(vec!["account".to_string()])

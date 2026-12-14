@@ -19,13 +19,9 @@ use tracing::{error, info};
 use uuid::Uuid;
 
 use crate::{
-    AppState, access_key_utils,
-    db::entries,
-    entries::{
-        AuthStatus, STATUS_PENDING, STATUS_READY, assert_logged_in, dir::get_dir_info,
-        get_ownerlist, split_name,
-    },
-    not_found, storage,
+    AppState, access_key_utils, db::entries, entries::{
+        AuthStatus, STATUS_PENDING, STATUS_READY, assert_logged_in, dir::get_dir_info, get_groups, get_ownerlist, split_name,
+    }, not_found, storage,
 };
 
 #[derive(Debug, serde::Deserialize)]
@@ -184,6 +180,8 @@ pub async fn init_upload(
     let token = assert_logged_in(&auth)?;
     let (owner, owner_type) = get_dir_info(dir, &appstate, &auth).await?;
 
+    
+
     let file_ext = name.rfind(".").map(|u| &name[u..]).unwrap_or("");
 
     let storage_path = format!("{}{}", Uuid::now_v7(), file_ext);
@@ -240,6 +238,9 @@ pub async fn finish_upload(
 ) -> ApiResult<()> {
     let (dir, name) = split_name(&path);
 
+    info!("FINISH UPLOAD FOR: {dir} / {name}");
+    info!("WITH GROUPS: {:#?}",get_groups(&auth));
+
     let entry = entries::Entity::find()
         .filter(entries::Column::Dir.eq(dir))
         .filter(entries::Column::Name.eq(name))
@@ -247,6 +248,8 @@ pub async fn finish_upload(
         .one(&appstate.db)
         .await?
         .ok_or_else(|| not_found())?;
+
+    info!("ENTRY HIT: {entry:#?}");
 
     let storage_path = entry.storage_path.clone().unwrap();
 

@@ -5,7 +5,7 @@ import { Icon } from "@fluentui/react";
 import { FileIconType, getFileTypeIconProps } from "@fluentui/react-file-type-icons";
 import { Disabled } from "../components/Disabled";
 import { Header } from "../components/Header";
-import { type DirEntry } from "../shared/dirEntry";
+import { type DirEntry } from "../shared/DirEntry";
 
 import meatball from "../assets/meatball.svg"
 import { useAuth } from "react-oidc-context";
@@ -89,6 +89,7 @@ export const BrowsePage = () => {
                 relative_name: name,
                 access_key: null,
                 has_thumbnail: false,
+                is_private_root: false,
             }]
         })
 
@@ -309,10 +310,10 @@ const DirEntry = (props: DirEntryProps) => {
         {thumbnail && <div className="overflow-hidden flex justify-center items-center p-1 max-w-36"><Thumbnail entry={entry} size="large" /></div>}
         {!thumbnail && !entry.is_dir && entry.mime && <Icon  {...getFileTypeIconProps({ extension: entry.mime?.split("/")[1], size: 96 })} />}
         {!thumbnail && !entry.is_dir && !entry.mime && <Icon {...getFileTypeIconProps({ type: FileIconType.genericFile, size: 96 })} />}
-        {entry.is_dir && entry.relative_name === "My Files" && <img src="/locked-folder.svg"></img>}
-        {entry.is_dir && entry.relative_name !== "My Files" && <Icon {...getFileTypeIconProps({ type: FileIconType.folder, size: 96 })} />}
+        {entry.is_dir && entry.is_private_root && <img src="/locked-folder.svg"></img>}
+        {entry.is_dir && !entry.is_private_root && <Icon {...getFileTypeIconProps({ type: FileIconType.folder, size: 96 })} />}
         <div className="flex h-full flex-col items-end relative">
-            {<div className={`overflow-hidden hover:bg-gray-200 rounded-2xl px-1 m-1 ${(!auth.isAuthenticated || entry.relative_name == "My Files") ? "invisible" : ""}`}
+            {<div className={`overflow-hidden hover:bg-gray-200 rounded-2xl px-1 m-1 ${(!auth.isAuthenticated || entry.is_private_root) ? "invisible" : ""}`}
                 onMouseEnter={() => setMeatballHover(true)}
                 onMouseLeave={() => setMeatballHover(false)}
                 onClick={(e) => {

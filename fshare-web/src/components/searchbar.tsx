@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../api";
-import { type DirEntry } from "../shared/dirEntry";
+import { type DirEntry } from "../shared/DirEntry";
 import { Link } from "react-router";
 import { Spinner } from "@fluentui/react";
 import { useClickAway } from "../shared/useClickAway";

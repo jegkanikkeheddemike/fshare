@@ -22,22 +22,56 @@ const OWNERTYPE_OIDC_GROUP: &'static str = "oidc_group";
 #[allow(unused)]
 const OWNERTYPE_SHARED_DIR: &'static str = "shared_dir";
 
-type AuthStatus = KeycloakAuthStatus<String, ProfileAndEmail>;
+#[derive(Debug, serde::Deserialize, Clone)]
+pub struct UserInfo {
+    #[allow(unused)]
+    #[serde(flatten)]
+    profile_and_email: ProfileAndEmail,
+    groups: Option<Vec<String>>,
+}
+
+type AuthStatus = KeycloakAuthStatus<String, UserInfo>;
 
 fn get_ownerlist(auth: &AuthStatus) -> Condition {
     let public_cond = Condition::all()
         .add(entries::Column::Owner.eq(OWNERTYPE_PUBLIC))
         .add(entries::Column::OwnerType.eq(OWNERTYPE_PUBLIC));
 
-    if let KeycloakAuthStatus::Success(auth) = auth {
+    if let KeycloakAuthStatus::Success(token) = auth {
         let user_cond = Condition::all()
-            .add(entries::Column::Owner.eq(&auth.subject))
+            .add(entries::Column::Owner.eq(&token.subject))
             .add(entries::Column::OwnerType.eq(OWNERTYPE_USER));
 
-        return Condition::any().add(public_cond).add(user_cond);
+        let group_cond = get_groups(auth)
+            .iter()
+            .map(|g| {
+                Condition::all()
+                    .add(entries::Column::Owner.eq(g))
+                    .add(entries::Column::OwnerType.eq(OWNERTYPE_OIDC_GROUP))
+            })
+            .fold(Condition::any(), |ca, cg| ca.add(cg));
+
+        return Condition::any()
+            .add(public_cond)
+            .add(user_cond)
+            .add(group_cond);
     }
 
     public_cond
+}
+
+fn get_groups<'a>(auth: &'a AuthStatus) -> Vec<String> {
+    let KeycloakAuthStatus::Success(token) = auth else {
+        return vec![];
+    };
+    let Some(groups) = &token.extra.groups else {
+        return vec![];
+    };
+
+    return groups
+        .iter()
+        .map(|g| g.trim_matches('/').replace("/", "-"))
+        .collect();
 }
 
 fn split_name<'a>(path: &'a str) -> (&'a str, &'a str) {
@@ -51,7 +85,7 @@ fn split_name<'a>(path: &'a str) -> (&'a str, &'a str) {
 }
 
 //TODO: Maybe deprecate this and assert access on folder level.
-fn assert_logged_in(auth: &AuthStatus) -> ApiResult<&KeycloakToken<String, ProfileAndEmail>> {
+fn assert_logged_in(auth: &AuthStatus) -> ApiResult<&KeycloakToken<String, UserInfo>> {
     match auth {
         KeycloakAuthStatus::Success(keycloak_token) => Ok(keycloak_token),
         KeycloakAuthStatus::Failure(_) => Err(axum_anyhow::forbidden("Forbidden", "Not logged in")),
@@ -67,6 +101,7 @@ pub struct EntryInfo {
     access_key: Option<String>,
     has_thumbnail: bool,
     is_pending: bool,
+    is_private_root: bool,
 }
 
 impl From<entries::Model> for EntryInfo {
@@ -81,6 +116,7 @@ impl From<entries::Model> for EntryInfo {
             access_key: None,
             has_thumbnail: value.thumbnail_path.is_some(),
             is_pending: value.status != STATUS_READY,
+            is_private_root: false,
         }
     }
 }

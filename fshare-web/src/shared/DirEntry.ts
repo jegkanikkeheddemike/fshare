@@ -5,5 +5,6 @@ export type DirEntry = {
     mime: string | null,
     access_key: string | null,
     has_thumbnail: boolean,
-    is_pending: boolean
+    is_pending: boolean,
+    is_private_root: boolean,
 }
