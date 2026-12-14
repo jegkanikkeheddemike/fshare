@@ -110,6 +110,7 @@ async fn main() {
         .route("/delete/{*path}", post(entries::operations::delete))
         .route("/rename/{*path}", post(entries::operations::rename))
         .route("/move/{*path}", post(entries::operations::move_entry))
+        .route("/tree", get(entries::dir::build_tree))
         // .route("/access_key/{*path}", post(access_keys::new_access_key))
         .layer(
             KeycloakAuthLayer::<String>::builder()

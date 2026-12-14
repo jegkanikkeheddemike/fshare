@@ -4,13 +4,15 @@ use axum::{
 };
 use axum_anyhow::ApiResult;
 use axum_keycloak_auth::KeycloakAuthStatus;
+use futures::StreamExt;
+use migration::Expr;
 use sea_orm::{
     ActiveModelTrait,
     ActiveValue::{self},
     ColumnTrait, EntityTrait, QueryFilter, QueryOrder,
     sqlx::types::chrono,
 };
-use tracing::info;
+use tracing::warn;
 use uuid::Uuid;
 
 use crate::{
@@ -32,10 +34,7 @@ pub async fn get_root_dir(
 ) -> ApiResult<Json<DirInfo>> {
     let Json(mut dir) = get_dir(appstate, Path("".into()), Extension(auth.clone())).await?;
 
-    info!("GETTING ROOT DIR!");
-
     if let KeycloakAuthStatus::Success(token) = auth {
-        info!("HAS KC INFO!");
         dir.entries.push(EntryInfo {
             relative_name: MY_FILES.to_string(),
             parent_dir: "".to_string(),
@@ -212,4 +211,78 @@ pub async fn mkdir(
     .await?;
 
     Ok(())
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct DirTree {
+    name: String,
+    children: Vec<DirTree>,
+}
+
+impl DirTree {
+    fn insert(&mut self, name: String) -> &mut DirTree {
+        self.children.push(DirTree {
+            name,
+            children: vec![],
+        });
+        return self
+            .children
+            .last_mut()
+            .expect("Was just inserted, should very much exist");
+    }
+
+    fn find(&mut self, dir: &str) -> Option<&mut DirTree> {
+        let mut c = self;
+        if c.name == dir {
+            return Some(c);
+        }
+
+        for p in dir.split('/') {
+            c = c.children.iter_mut().find(|d| d.name == p)?;
+        }
+
+        Some(c)
+    }
+}
+
+pub async fn build_tree(
+    State(appstate): State<AppState>,
+    Extension(auth): Extension<AuthStatus>,
+) -> ApiResult<Json<DirTree>> {
+    // This method is behind required login. It is ok to assume authenticated.
+    let mut root = DirTree {
+        name: "".to_string(),
+        children: vec![],
+    };
+
+    root.insert(MY_FILES.to_string());
+
+    let groups = get_groups(&auth);
+    if !groups.is_empty() {
+        let group_tree = root.insert(MY_GROUPS.to_string());
+        for g in groups {
+            group_tree.insert(g);
+        }
+    }
+
+    let mut dirs = entries::Entity::find()
+        .filter(get_ownerlist(&auth))
+        .filter(entries::Column::IsDir.eq(true))
+        .order_by(Expr::cust("char_length(dir)"), sea_orm::Order::Asc)
+        .stream(&appstate.db)
+        .await?;
+
+    while let Some(directory) = dirs.next().await {
+        let directory = directory?;
+        let Some(parent) = root.find(&directory.dir) else {
+            warn!(
+                "FOUND DISJOINT ENTRY IN TREE: {}/{}",
+                directory.dir, directory.name
+            );
+            continue;
+        };
+        parent.insert(directory.name);
+    }
+
+    Ok(Json(root))
 }

@@ -10,6 +10,8 @@ import { useAuth } from "react-oidc-context";
 import axios from "axios";
 import { Thumbnail } from "../components/Thumbnail";
 import { useClickAway } from "../shared/useClickAway";
+import { Popover } from "../components/Popover";
+import { DirSelector } from "../components/PathSelector";
 
 
 type DirContent = {
@@ -46,6 +48,8 @@ export const BrowsePage = () => {
     const [uploadingFiles, setUploadingFiles] = useState<FileuploadStatus[] | null>(null);
 
     const [contentError, setContentError] = useState<ApiError | null>(null);
+
+    const [showMoveEntry, setShowMoveEntry] = useState(false);
 
     const loadContent = useCallback(() => {
         api(`/dir/${path}`).then(async resp => {
@@ -135,6 +139,12 @@ export const BrowsePage = () => {
         loadContent();
     }, [path, loadContent, dirContent, setDirContent]);
 
+    const [itemMoving, setItemMoving] = useState<string | null>(null);
+    const startMoveItem = useCallback((name: string) => {
+        setItemMoving(name);
+        setShowMoveEntry(true);
+    }, [setItemMoving, setShowMoveEntry])
+
     const moveItem = useCallback(async (relativeName: string, newDir: string) => {
         const resp = await api(`/move/${path}${relativeName}`, {
             method: "post",
@@ -206,6 +216,12 @@ export const BrowsePage = () => {
         }
     };
     return <>
+        {showMoveEntry && <Popover><DirSelector onSelect={(p) => {
+            setShowMoveEntry(false);
+            if (p !== null && itemMoving != null) {
+                moveItem(itemMoving, p);
+            }
+        }} /></Popover>}
         {!dirContent && !contentError && <div className="text-lg text-white flex-1 flex justify-center items-center">loading</div>}
         {dirContent && dirContent.entries.length === 0 && <div className="text-lg text-white flex-1 flex justify-center items-center">No items in this directory. Try upload a file or creating a directory.</div>}
         {contentError && <div className="text-white flex-1 flex flex-col justify-center items-center">
@@ -221,9 +237,10 @@ export const BrowsePage = () => {
                         dir_path={path}
                         activeMeatball={e.relative_name === activeMeatball}
                         setActiveMeatball={() => setActiveMeatball(e.relative_name)}
+                        stopActiveMeatball={() => setActiveMeatball(null)}
                         deleteItem={deleteItem}
                         renameItem={renameItem}
-                        moveItem={moveItem}
+                        startMoveItem={startMoveItem}
                     />)}
             </div>
         </div>
@@ -274,13 +291,14 @@ type DirEntryProps = {
     dir_path: string;
     activeMeatball: boolean;
     setActiveMeatball: () => void;
+    stopActiveMeatball: () => void;
     deleteItem: (relativeName: string) => void;
     renameItem: (relativeName: string, newName: string) => void;
-    moveItem: (relativeName: string, newName: string) => void;
+    startMoveItem: (relativeName: string) => void;
 }
 
 const DirEntry = (props: DirEntryProps) => {
-    const { entry, dir_path, activeMeatball, setActiveMeatball, deleteItem, renameItem, moveItem } = props;
+    const { entry, dir_path, activeMeatball, setActiveMeatball, stopActiveMeatball, deleteItem, renameItem, startMoveItem: moveItem } = props;
 
     const auth = useAuth();
 
@@ -362,7 +380,7 @@ const DirEntry = (props: DirEntryProps) => {
                 <img src={meatball} width={30} style={{ marginTop: -4, marginBottom: -4 }} />
             </div>}
 
-            {activeMeatball && <div className="w-36 absolute -right-36 top-0 z-50 rounded-2xl">
+            {activeMeatball && <div className="w-36 absolute -right-36 top-0 z-30 rounded-2xl">
                 <button className="h-12 w-full bg-gray-300 hover:bg-gray-400" onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
@@ -379,10 +397,8 @@ const DirEntry = (props: DirEntryProps) => {
                 <button className="h-12 w-full bg-gray-300 hover:bg-gray-400" onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    const newDir = prompt("Move to dir:", dir_path);
-                    if (newDir !== null) {
-                        moveItem(entry.relative_name, newDir);
-                    }
+                    stopActiveMeatball();
+                    moveItem(entry.relative_name);
                 }}>Move</button>
 
 

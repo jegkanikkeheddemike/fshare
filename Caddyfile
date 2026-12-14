@@ -1,5 +1,6 @@
 http://localhost {
 	@api {
+		path /tree
 		path /search
 		path /init-upload/*
 		path /finish-upload/*

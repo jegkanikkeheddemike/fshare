@@ -34,12 +34,10 @@ export const SearchBar = () => {
             // Wait 100 ms, then check if the search query is still the same
             // if yes, then send request
             if (query !== queryRef.current) {
-                console.log("QUERY HAS CHANGED. ABORT!!");
                 return;
             }
 
             if (!query) {
-                console.log("QUERY IS NOTHING BURGER. IGNORE!");
                 setSearchResult([]);
                 return;
             }

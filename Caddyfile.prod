@@ -1,5 +1,6 @@
 http://f-skipper.com {
     @api {
+		path /tree
 		path /search
 		path /init-upload/*
 		path /finish-upload/*
