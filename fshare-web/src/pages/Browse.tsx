@@ -251,9 +251,16 @@ export const BrowsePage = () => {
                         >Upload files</label>
                     </div>}
                     <div
-                        className="w-20 h-20 bg-amber-300 hover:bg-amber-400 rounded-full hover:cursor-pointer flex justify-center items-center text-6xl select-none"
+                        className={`
+                            w-20 h-20 bg-amber-300 hover:bg-amber-400 
+                            rounded-full hover:cursor-pointer flex 
+                            justify-center items-center text-6xl select-none
+                            transition-all
+                            ${showMenu ? "rotate-45" : ""}
+                        `}
                         onMouseEnter={() => setShowMenu(true)}
-                        onClick={() => setShowMenu(true)}
+                        onClick={() => setShowMenu(show => !show)}
+
                     >+</div>
                 </div>
             </div>
