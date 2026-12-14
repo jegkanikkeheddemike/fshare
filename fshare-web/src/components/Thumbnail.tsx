@@ -28,7 +28,7 @@ export const Thumbnail = (props: ThumbnailProps) => {
     if (url) {
         return <img
             src={url}
-            className={size === "small" ? "max-w-14 rounded-md" : "max-w-32 rounded-lg"}
+            className={size === "small" ? "max-w-14 rounded-md" : "max-w-32 rounded-md"}
         />
     }
     return <></>

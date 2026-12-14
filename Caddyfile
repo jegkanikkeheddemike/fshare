@@ -1,4 +1,4 @@
-http://localhost:80 {
+http://localhost {
 	@api {
 		path /search
 		path /init-upload/*

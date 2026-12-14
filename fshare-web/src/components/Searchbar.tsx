@@ -14,7 +14,6 @@ export const SearchBar = () => {
 
     useEffect(() => {
         queryRef.current = query;
-
     }, [query])
 
     const [loadingCount, setLoadingCount] = useState(0);
@@ -31,9 +30,7 @@ export const SearchBar = () => {
 
 
     useEffect(() => {
-
         setTimeout(async () => {
-
             // Wait 100 ms, then check if the search query is still the same
             // if yes, then send request
             if (query !== queryRef.current) {
@@ -66,19 +63,20 @@ export const SearchBar = () => {
         }, 100);
     }, [query, setLoadingCount, setSearchResult]);
 
-    return <div className="flex flex-row h-full items-center">
+    return <div className="mx-5 flex flex-row h-full items-center">
         <div className="relative h-14 flex flex-row items-center" ref={searchContainterRef}>
             <input
-                className="p-3 bg-amber-50 h-full min-w-80 rounded"
+                className="p-3 bg-amber-50 h-full min-w-80 rounded outline-solid outline-amber-500 outline-0 focus:outline-2"
                 onChange={i => setQuery(i.target.value)} placeholder="search files..."
                 onFocus={() => setShowResults(true)}
             />
+            <Spinner className={"absolute right-3 " + (isLoading ? "" : " invisible")} />
             {searchResult.length > 0 && showResults &&
                 <div
-                    className="absolute left-0 min-w-80  w-fit top-full bg-amber-50 my-1 z-50 p-1 overflow-y-scroll max-h-96"
+                    className="absolute left-0 min-w-80  w-fit top-full bg-amber-50 my-1 z-50 p-1 overflow-y-scroll max-h-96 rounded-md"
                     onClick={() => setShowResults(false)}
                 >
-                    {searchResult.map(r => <Link to={r.is_dir ? `/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
+                    {searchResult.map(r => <Link key={r.parent_dir+"/"+r.relative_name} to={r.is_dir ? `/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
                         id={r.parent_dir + "/" + r.relative_name}
                         state={{ highlight: r.relative_name }}
                     >
@@ -100,7 +98,6 @@ export const SearchBar = () => {
                 </div>
             }
         </div>
-        <Spinner className={isLoading ? "" : "invisible"} />
     </div>
 }
 

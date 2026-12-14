@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { api, type ApiError } from "../api";
 import { Icon } from "@fluentui/react";
 import { FileIconType, getFileTypeIconProps } from "@fluentui/react-file-type-icons";
-import { Disabled } from "../components/Disabled";
-import { Header } from "../components/Header";
-import { type DirEntry } from "../shared/DirEntry";
+import { type DirEntry as DirEntry, type DirEntry as DirEntryData } from "../shared/DirEntry";
 
 import meatball from "../assets/meatball.svg"
 import { useAuth } from "react-oidc-context";
 import axios from "axios";
 import { Thumbnail } from "../components/Thumbnail";
+import { useClickAway } from "../shared/useClickAway";
 
 
 type DirContent = {
@@ -38,7 +37,6 @@ export const BrowsePage = () => {
     const auth = useAuth();
 
     const [dirContent, setDirContent] = useState<DirContent | null>(null);
-    const [prevPath, setPrevPath] = useState<string | null>(null);
 
     const [showMenu, setShowMenu] = useState(false);
     const [fileSelectActive, setFileSelectActive] = useState(false);
@@ -53,7 +51,6 @@ export const BrowsePage = () => {
         api(`/dir/${path}`).then(async resp => {
             if (resp.ok) {
                 setDirContent(await resp.json());
-                setPrevPath(path);
                 setContentError(null);
             } else {
                 setContentError(await resp.json());
@@ -64,6 +61,10 @@ export const BrowsePage = () => {
     useEffect(() => {
         loadContent();
     }, [loadContent]);
+
+    const menuRef = useRef<HTMLDivElement>(null);
+    useClickAway(menuRef, () => setShowMenu(false));
+
 
     const mkdir = useCallback(async () => {
         const dc = dirContent;
@@ -205,7 +206,6 @@ export const BrowsePage = () => {
         }
     };
     return <>
-        <Header />
         {!dirContent && !contentError && <div className="text-lg text-white flex-1 flex justify-center items-center">loading</div>}
         {dirContent && dirContent.entries.length === 0 && <div className="text-lg text-white flex-1 flex justify-center items-center">No items in this directory. Try upload a file or creating a directory.</div>}
         {contentError && <div className="text-white flex-1 flex flex-col justify-center items-center">
@@ -213,9 +213,10 @@ export const BrowsePage = () => {
             <p className="text-base">{contentError.detail}</p>
         </div>}
         <div className="flex-1" onClick={() => setActiveMeatball(null)}>
-            <div className="flex flex-wrap">
-                {dirContent && dirContent.entries.map(e => <Disabled disabled={prevPath !== path} key={path + e.relative_name}>
+            <div className="flex flex-col items-center md:items-start md:flex-row md:flex-wrap">
+                {dirContent && dirContent.entries.map(e =>
                     <DirEntry
+                        key={e.parent_dir + "/" + e.relative_name}
                         entry={e}
                         dir_path={path}
                         activeMeatball={e.relative_name === activeMeatball}
@@ -223,33 +224,38 @@ export const BrowsePage = () => {
                         deleteItem={deleteItem}
                         renameItem={renameItem}
                         moveItem={moveItem}
-                    />
-                </Disabled>)}
+                    />)}
             </div>
         </div>
         {auth.isAuthenticated &&
-            <div className="flex flex-col absolute bottom-0 right-0 m-10 items-end"
-                onMouseLeave={() => setShowMenu(false)}>
-                {(showMenu || fileSelectActive) && <div className="flex flex-col w-40 my-4">
-                    <button className="bg-gray-300 hover:bg-gray-400 cursor-pointer px-5 py-2 my-1 rounded" onClick={mkdir}>Make directory</button>
-                    <input
-                        id="uploads"
-                        type="file"
-                        className="hidden"
-                        multiple
-                        onChange={uploadFiles}
-                        onClick={() => setFileSelectActive(true)}
-                    />
-
-                    <label
-                        htmlFor="uploads"
-                        className="bg-gray-300 hover:bg-gray-400 cursor-pointer px-5 py-2 my-1 rounded"
-                    >Upload files</label>
-                </div>}
+            <div className="flex flex-row-reverse sticky bottom-0 w-full right-0 ">
                 <div
-                    className="w-20 h-20 bg-amber-300 hover:bg-amber-400 rounded-full hover:cursor-pointer flex justify-center items-center text-6xl select-none"
-                    onMouseEnter={() => setShowMenu(true)}
-                >+</div>
+                    className="flex flex-col w-fit items-end p-8"
+                    ref={menuRef}
+                    onMouseLeave={() => setShowMenu(false)}
+                >
+                    {(showMenu || fileSelectActive) && <div className="flex flex-col w-40 my-4">
+                        <button className="bg-gray-300 hover:bg-gray-400 cursor-pointer px-5 py-2 my-1 rounded" onClick={mkdir}>Make directory</button>
+                        <input
+                            id="uploads"
+                            type="file"
+                            className="hidden"
+                            multiple
+                            onChange={uploadFiles}
+                            onClick={() => setFileSelectActive(true)}
+                        />
+
+                        <label
+                            htmlFor="uploads"
+                            className="bg-gray-300 hover:bg-gray-400 cursor-pointer px-5 py-2 my-1 rounded"
+                        >Upload files</label>
+                    </div>}
+                    <div
+                        className="w-20 h-20 bg-amber-300 hover:bg-amber-400 rounded-full hover:cursor-pointer flex justify-center items-center text-6xl select-none"
+                        onMouseEnter={() => setShowMenu(true)}
+                        onClick={() => setShowMenu(true)}
+                    >+</div>
+                </div>
             </div>
         }
         {uploadingFiles && uploadingFiles.length > 0 && <FileUploadStatus files={uploadingFiles} clear={() => setUploadingFiles(null)} />}
@@ -257,7 +263,7 @@ export const BrowsePage = () => {
 }
 
 type DirEntryProps = {
-    entry: DirEntry;
+    entry: DirEntryData;
     dir_path: string;
     activeMeatball: boolean;
     setActiveMeatball: () => void;
@@ -274,6 +280,16 @@ const DirEntry = (props: DirEntryProps) => {
     const location = useLocation();
 
     const isHighlighted = location.state?.highlight === entry.relative_name;
+
+    const selfRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (isHighlighted) {
+            setTimeout(() => {
+                selfRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 100)
+        }
+    }, [isHighlighted])
 
     const [meatballHover, setMeatballHover] = useState(false);
 
@@ -306,12 +322,21 @@ const DirEntry = (props: DirEntryProps) => {
 
 
 
-    const content = <div className={`w-72 h-24 bg-white ${!meatballHover ? "hover:bg-gray-100" : ""} rounded-xl m-4 flex flex-row justify-between ${isHighlighted ? "border-amber-500 border-2 border-solid" : ""}`} >
-        {thumbnail && <div className="overflow-hidden flex justify-center items-center p-1 max-w-36"><Thumbnail entry={entry} size="large" /></div>}
-        {!thumbnail && !entry.is_dir && entry.mime && <Icon  {...getFileTypeIconProps({ extension: entry.mime?.split("/")[1], size: 96 })} />}
-        {!thumbnail && !entry.is_dir && !entry.mime && <Icon {...getFileTypeIconProps({ type: FileIconType.genericFile, size: 96 })} />}
-        {entry.is_dir && entry.is_private_root && <img src="/locked-folder.svg"></img>}
-        {entry.is_dir && !entry.is_private_root && <Icon {...getFileTypeIconProps({ type: FileIconType.folder, size: 96 })} />}
+    const content = <div ref={selfRef}
+        className={`
+            rounded-md w-full h-full bg-amber-50 
+            flex flex-row justify-between 
+            ${!meatballHover ? "hover:bg-amber-100" : ""} 
+            ${isHighlighted ? "outline-amber-500 outline-4 outline-solid scrollToMe" : ""} 
+            ${entry.is_pending ? "opacity-50 pointer-events-none" : ""}
+        `} >
+        <div className="flex flex-row items-center m-2 max-w-36 max-h-20">
+            {thumbnail && <Thumbnail entry={entry} size="large" />}
+            {!thumbnail && !entry.is_dir && entry.mime && <Icon  {...getFileTypeIconProps({ extension: entry.mime?.split("/")[1], size: 96 })} />}
+            {!thumbnail && !entry.is_dir && !entry.mime && <Icon {...getFileTypeIconProps({ type: FileIconType.genericFile, size: 96 })} />}
+            {entry.is_dir && entry.is_private_root && <img src="/locked-folder.svg" className="h-24"></img>}
+            {entry.is_dir && !entry.is_private_root && <Icon {...getFileTypeIconProps({ type: FileIconType.folder, size: 96 })} />}
+        </div>
         <div className="flex h-full flex-col items-end relative">
             {<div className={`overflow-hidden hover:bg-gray-200 rounded-2xl px-1 m-1 ${(!auth.isAuthenticated || entry.is_private_root) ? "invisible" : ""}`}
                 onMouseEnter={() => setMeatballHover(true)}
@@ -367,18 +392,12 @@ const DirEntry = (props: DirEntryProps) => {
         </div>
     </div>
 
-    if (entry.is_pending) {
-        return <Disabled disabled>
-            {content}
-        </Disabled>
-    }
-
     if (entry.is_dir) {
-        return <Link to={entry.relative_name + "/"}>{content}</Link>
+        return <Link className="m-4 w-10/12 md:w-72 h-24" to={entry.relative_name + "/"}>{content}</Link>
     } else {
         const access_key_part = entry.access_key ? `?access_key=${entry.access_key}` : "";
         const parent_part = entry.parent_dir ? `/${entry.parent_dir}` : "";
-        return <a href={`/file${parent_part}/${entry.relative_name}${access_key_part}`}>{content}</a>;
+        return <a className="m-4 w-10/12 md:w-72 h-24" href={`/file${parent_part}/${entry.relative_name}${access_key_part}`}>{content}</a>;
     }
 }
 
