@@ -327,6 +327,11 @@ const DirEntry = (props: DirEntryProps) => {
         });
     }, [entry, dir_path]);
 
+    const isOnCurrentPath = decodeURI(location.pathname)
+        .replace("/browse/", "")
+        .split("/")
+        .filter(p => p)
+        .join("/") === entry.parent_dir
 
 
     const content = <div ref={selfRef}
@@ -335,7 +340,7 @@ const DirEntry = (props: DirEntryProps) => {
             flex flex-row justify-between 
             ${!meatballHover ? "hover:bg-amber-100" : ""} 
             ${isHighlighted ? "outline-amber-500 outline-4 outline-solid scrollToMe" : ""} 
-            ${entry.is_pending ? "opacity-50 pointer-events-none" : ""}
+            ${(entry.is_pending || !isOnCurrentPath) ? "opacity-50 pointer-events-none" : ""}
         `} >
         <div className="flex flex-row items-center m-2 max-w-36 max-h-20">
             {thumbnail && <Thumbnail entry={entry} size="large" />}
