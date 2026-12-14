@@ -60,6 +60,8 @@ pub async fn get_root_dir(
         }
     }
 
+    dir.entries.sort();
+
     return Ok(Json(dir));
 }
 

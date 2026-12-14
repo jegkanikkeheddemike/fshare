@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use axum_anyhow::ApiResult;
 use axum_keycloak_auth::{
     KeycloakAuthStatus,
@@ -92,7 +94,7 @@ fn assert_logged_in(auth: &AuthStatus) -> ApiResult<&KeycloakToken<String, UserI
     }
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, PartialEq, Eq)]
 pub struct EntryInfo {
     relative_name: String,
     parent_dir: String,
@@ -124,4 +126,26 @@ impl From<entries::Model> for EntryInfo {
 #[derive(Debug, serde::Serialize)]
 pub struct DirInfo {
     entries: Vec<EntryInfo>,
+}
+
+impl Ord for EntryInfo {
+    fn cmp(&self, other: &Self) -> Ordering {
+        match self.is_private_root.cmp(&other.is_private_root) {
+            Ordering::Equal => {}
+            o => return o.reverse(),
+        };
+
+        match self.is_dir.cmp(&other.is_dir) {
+            Ordering::Equal => {}
+            o => return o.reverse(),
+        };
+
+        self.relative_name.cmp(&other.relative_name)
+    }
+}
+
+impl PartialOrd for EntryInfo {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        return Some(self.cmp(other));
+    }
 }
