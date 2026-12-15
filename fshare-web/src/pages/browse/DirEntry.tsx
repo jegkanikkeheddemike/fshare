@@ -1,7 +1,6 @@
 import { Link } from "react-router";
-import { BrowseContext, type DirEntryData } from "./BrowseContext"
-import { useContext, useEffect, useRef, useState } from "react";
-import { api } from "../../api";
+import { BrowseContext, entryPath, type DirEntryData } from "./BrowseContext"
+import { useContext, useEffect, useRef } from "react";
 import { Thumbnail } from "../../components/Thumbnail";
 import { Icon } from "@fluentui/react";
 import { FileIconType, getFileTypeIconProps } from "@fluentui/react-file-type-icons";
@@ -34,19 +33,6 @@ export const DirEntry = (props: DirEntryProps) => {
 
     const meatballHover = browseContext.getMeatball() === entry.reference_id;
 
-    const [thumbnail, setThumbnail] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (entry.has_thumbnail) {
-            api(`/thumbnail/${entry.parent_dir}/${entry.relative_name}`).then(async (resp) => {
-                if (resp.ok) {
-                    const blob = await resp.blob();
-                    setThumbnail(URL.createObjectURL(blob));
-                }
-            });
-        }
-    }, [entry.relative_name, entry.parent_dir, entry.has_thumbnail])
-
     const content = <div ref={selfRef}
         className={`
             rounded-md w-full h-full bg-amber-50 
@@ -56,16 +42,14 @@ export const DirEntry = (props: DirEntryProps) => {
             ${(entry.is_pending || browseContext.isPagePending()) ? "opacity-80 pointer-events-none" : ""}
         `} >
         <div className="flex flex-row items-center m-2 max-w-36 max-h-20">
-            {thumbnail && <Thumbnail entry={entry} size="large" />}
-            {!thumbnail && !entry.is_dir && entry.mime && <Icon  {...getFileTypeIconProps({ extension: entry.mime?.split("/")[1], size: 96 })} />}
-            {!thumbnail && !entry.is_dir && !entry.mime && <Icon {...getFileTypeIconProps({ type: FileIconType.genericFile, size: 96 })} />}
+            {entry.has_thumbnail && <Thumbnail entry={entry} size="large" />}
+            {!entry.has_thumbnail && !entry.is_dir && entry.mime && <Icon  {...getFileTypeIconProps({ extension: entry.mime?.split("/")[1], size: 96 })} />}
+            {!entry.has_thumbnail && !entry.is_dir && !entry.mime && <Icon {...getFileTypeIconProps({ type: FileIconType.genericFile, size: 96 })} />}
             {entry.is_dir && entry.is_private_root && <img src="/locked-folder.svg" className="h-24"></img>}
             {entry.is_dir && !entry.is_private_root && <Icon {...getFileTypeIconProps({ type: FileIconType.folder, size: 96 })} />}
         </div>
-        <div className="flex h-full flex-col items-end relative">
-            {<div className={`overflow-hidden hover:bg-gray-200 rounded-2xl px-1 m-1 ${(!auth.isAuthenticated || entry.is_private_root) ? "invisible" : ""}`}
-                // onMouseEnter={() => setMeatballHover(true)}
-                // onMouseLeave={() => setMeatballHover(false)}
+        <div className="flex h-full min-w-0 flex-col items-end relative">
+            {<div className={`shrink-0 overflow-hidden hover:bg-amber-200 rounded-2xl px-1 mt-1 ${(!auth.isAuthenticated || entry.is_private_root) ? "invisible" : ""}`}
                 onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -109,15 +93,15 @@ export const DirEntry = (props: DirEntryProps) => {
                     // createPublicLink(duration);
                 }}>Create public link</button>}
             </div>}
-            <p className="mx-3 mb-3 text-wrap wrap-break-word max-w-36 line-clamp-2 text-ellipsis">{entry.relative_name}</p>
+            <p className="-mt-1 mx-3 mb-3 text-right whitespace-normal wrap-anywhere line-clamp-2">
+                {entry.relative_name}
+            </p>
         </div>
     </div>
 
     if (entry.is_dir) {
-        return <Link className="m-4 w-10/12 md:w-72 h-24" to={entry.relative_name + "/"}>{content}</Link>
+        return <Link className="m-4 w-10/12 md:w-72 h-24" to={`/browse/${entryPath(entry)}`}>{content}</Link>
     } else {
-        const access_key_part = entry.access_key ? `?access_key=${entry.access_key}` : "";
-        const parent_part = entry.parent_dir ? `/${entry.parent_dir}` : "";
-        return <a className="m-4 w-10/12 md:w-72 h-24" href={`/file${parent_part}/${entry.relative_name}${access_key_part}`}>{content}</a>;
+        return <a className="m-4 w-10/12 md:w-72 h-24" href={`/file/${entryPath(entry)}`}>{content}</a>;
     }
 }

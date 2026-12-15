@@ -12,6 +12,22 @@ export type DirEntryData = {
     reference_id: string,
 }
 
+export const entryPath = (entry: DirEntryData): string => {
+    const dirPart = entry.parent_dir ? `${entry.parent_dir}/` : "";
+    let pathname = dirPart + entry.relative_name;
+
+    if (entry.is_dir) {
+        pathname += "/";
+    }
+
+    if (entry.access_key) {
+        pathname += `?access_key=${entry.access_key}`;
+    }
+
+    return pathname;
+
+}
+
 export type DirContent = {
     entries: DirEntryData[]
 }

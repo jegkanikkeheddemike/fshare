@@ -44,7 +44,10 @@ export const BrowsePage = () => {
 
     useEffect(() => {
         // If just changed page and is not loading new page
-        if (path != browseContextData.currentPage && browseContextData.pendingPage === null) {
+        if (
+            (path != browseContextData.currentPage && browseContextData.pendingPage === null)
+            || browseContextData.dirs[path] === undefined    
+        ) {
             setTimeout(() => setBrowseContextData(context => ({ ...context, pendingPage: path })), 0);
             api_json<DirContent>(`/dir/${path}`).then(res => {
                 if (!res.ok) {
@@ -407,11 +410,6 @@ const DirEntry = (props: DirEntryProps) => {
         });
     }, [entry, dir_path]);
 
-    const isOnCurrentPath = decodeURI(location.pathname)
-        .replace("/browse/", "")
-        .split("/")
-        .filter(p => p)
-        .join("/") === entry.parent_dir
 
 
     const content = <div ref={selfRef}

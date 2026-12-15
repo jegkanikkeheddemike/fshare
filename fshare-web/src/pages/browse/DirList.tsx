@@ -9,7 +9,7 @@ export const DirList = () => {
         // When click away, we should do:
         browse.setMeatball(null);
     }}>
-        <div className="flex flex-wrap">
+        <div className="flex flex-col items-center md:items-start md:flex-wrap md:flex-row">
             {browse.currentDir().map(e => <DirEntry key={e.reference_id} entry={e} />)}
         </div>
     </div>
