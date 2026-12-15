@@ -104,6 +104,7 @@ pub struct EntryInfo {
     has_thumbnail: bool,
     is_pending: bool,
     is_private_root: bool,
+    reference_id: String,
 }
 
 impl From<entries::Model> for EntryInfo {
@@ -119,6 +120,7 @@ impl From<entries::Model> for EntryInfo {
             has_thumbnail: value.thumbnail_path.is_some(),
             is_pending: value.status != STATUS_READY,
             is_private_root: false,
+            reference_id: value.reference_id,
         }
     }
 }

@@ -7,6 +7,33 @@ export type ApiError =  {
     detail: string,
 }
 
+export type ApiResult<T> = {
+    ok: true,
+    data: T,
+} | {
+    ok: false,
+    error: ApiError
+}
+
+export const api_json = async <T>(
+    endpoint: string,
+    options: RequestInit = {}
+):Promise<ApiResult<T>> => {
+    const resp = await api(endpoint,options);
+    if (resp.ok) {
+        return {
+            ok: true,
+            data: await resp.json(),
+        }
+    } else {
+        return {
+            ok: false,
+            error: await resp.json()
+        }
+    }
+
+}
+
 export const api = async (
     endpoint: string,
     options: RequestInit = {}

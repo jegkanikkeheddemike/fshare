@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../api";
-import { type DirEntry } from "../shared/DirEntry";
 import { Link } from "react-router";
 import { Spinner } from "@fluentui/react";
 import { useClickAway } from "../shared/useClickAway";
 import { Thumbnail } from "./Thumbnail";
+import type { DirEntryData } from "../pages/browse/BrowseContext";
 
 export const SearchBar = () => {
 
@@ -19,7 +19,7 @@ export const SearchBar = () => {
     const [loadingCount, setLoadingCount] = useState(0);
     const isLoading = loadingCount > 0;
 
-    const [searchResult, setSearchResult] = useState<DirEntry[]>([]);
+    const [searchResult, setSearchResult] = useState<DirEntryData[]>([]);
 
     const searchContainterRef = useRef<HTMLDivElement | null>(null);
 

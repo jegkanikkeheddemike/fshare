@@ -1,34 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router";
-import { api, type ApiError } from "../api";
-import { Icon } from "@fluentui/react";
-import { FileIconType, getFileTypeIconProps } from "@fluentui/react-file-type-icons";
-import { type DirEntry as DirEntry, type DirEntry as DirEntryData } from "../shared/DirEntry";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router";
+import { api_json } from "../../api";
 
-import meatball from "../assets/meatball.svg"
-import { useAuth } from "react-oidc-context";
-import axios from "axios";
-import { Thumbnail } from "../components/Thumbnail";
-import { useClickAway } from "../shared/useClickAway";
-import { Popover } from "../components/Popover";
-import { DirSelector } from "../components/PathSelector";
+import { BrowseContext, type BrowseContextAccess, type DirContent } from "./BrowseContext";
+import { DirList } from "./DirList";
 
 
-type DirContent = {
-    entries: DirEntry[]
-}
-
-type UploadInfo = {
-    reference_id: string;
-    upload_url: string;
-}
 
 
-type FileuploadStatus = {
-    name: string,
-    status: "uploading" | "finished" | "failed",
-    progess: number,
-    error?: string,
+// type UploadInfo = {
+//     reference_id: string;
+//     upload_url: string;
+// }
+
+
+// type FileuploadStatus = {
+//     name: string,
+//     status: "uploading" | "finished" | "failed",
+//     progess: number,
+//     error?: string,
+// }
+
+type BrowseContextData = {
+    currentPage: string,
+    pendingPage: string | null,
+    dirs: Record<string, DirContent>
+    meatball: string | null,
 }
 
 
@@ -36,8 +33,72 @@ export const BrowsePage = () => {
     const { "*": rawPath } = useParams();
     const path = rawPath || "";
 
-    const auth = useAuth();
+    const [errors, setErrors] = useState<string[]>([]);
 
+    const [browseContextData, setBrowseContextData] = useState<BrowseContextData>({
+        currentPage: "/INITAL_MISSING_PAGE_LOAD",
+        pendingPage: null,
+        dirs: {},
+        meatball: null
+    });
+
+    useEffect(() => {
+        // If just changed page and is not loading new page
+        if (path != browseContextData.currentPage && browseContextData.pendingPage === null) {
+            setTimeout(() => setBrowseContextData(context => ({ ...context, pendingPage: path })), 0);
+            api_json<DirContent>(`/dir/${path}`).then(res => {
+                if (!res.ok) {
+                    setErrors(errors => [...errors, `Failed to load dir ${path} due to ${res.error.title}`])
+                    return;
+                }
+                setBrowseContextData(context => {
+                    // Check if still relevant
+                    if (context.pendingPage !== path) {
+                        return context;
+                    }
+
+                    const newContext = {
+                        ...context,
+                        currentPage: path,
+                        pendingPage: null
+                    };
+
+                    newContext.dirs[path] = res.data;
+                    return newContext;
+                })
+            })
+
+        }
+    }, [path, browseContextData, setBrowseContextData])
+
+    useEffect(() => {
+        errors.forEach(console.error);
+    }, [errors]);
+
+    const browseContextAccess = useMemo<BrowseContextAccess>(() => ({
+        currentDir: () => {
+            const pendingPage = browseContextData.pendingPage
+            if (pendingPage !== null) {
+                const pendingDir = browseContextData.dirs[pendingPage];
+                if (pendingDir) {
+                    return pendingDir.entries || [];
+                }
+            }
+            return browseContextData.dirs[browseContextData.currentPage]?.entries || []
+        },
+        currentPage: () => browseContextData.currentPage,
+        isPagePending: () => browseContextData.pendingPage !== null,
+        currentHighLight: () => null,
+        getMeatball: () => browseContextData.meatball,
+        setMeatball: (meatball) => setBrowseContextData(context => ({ ...context, meatball }))
+    }), [browseContextData])
+
+    return <BrowseContext value={browseContextAccess}>
+        <DirList />
+    </BrowseContext>
+
+
+    /*
     const [dirContent, setDirContent] = useState<DirContent | null>(null);
 
     const [showMenu, setShowMenu] = useState(false);
@@ -284,8 +345,9 @@ export const BrowsePage = () => {
         }
         {uploadingFiles && uploadingFiles.length > 0 && <FileUploadStatus files={uploadingFiles} clear={() => setUploadingFiles(null)} />}
     </>
+    */
 }
-
+/*
 type DirEntryProps = {
     entry: DirEntryData;
     dir_path: string;
@@ -413,8 +475,6 @@ const DirEntry = (props: DirEntryProps) => {
                     }
                     createPublicLink(duration);
                 }}>Create public link</button>}
-                {/* <button className="h-12 w-full bg-gray-300 hover:bg-gray-400">Some other stuff</button>
-                <button className="h-12 w-full bg-gray-300 hover:bg-gray-400">I dunno</button> */}
             </div>}
             <p className="mx-3 mb-3 text-wrap wrap-break-word max-w-36 line-clamp-2 text-ellipsis">{entry.relative_name}</p>
         </div>
@@ -448,4 +508,4 @@ const FileUploadStatus = (props: { files: FileuploadStatus[], clear: () => void 
             </ul>
         </div>
     </div>
-}
+}*/
