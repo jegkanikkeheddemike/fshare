@@ -4,7 +4,7 @@ use aws_sdk_s3::presigning::PresigningConfig;
 use axum::{
     Extension, Json,
     extract::{Path, Query, State},
-    http::{HeaderMap, HeaderValue, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::IntoResponse,
 };
 use axum_anyhow::ApiResult;
@@ -19,9 +19,13 @@ use tracing::{error, info};
 use uuid::Uuid;
 
 use crate::{
-    AppState, access_key_utils, db::entries, entries::{
-        AuthStatus, STATUS_PENDING, STATUS_READY, assert_logged_in, dir::get_dir_info, get_groups, get_ownerlist, split_name,
-    }, not_found, storage,
+    AppState, access_key_utils,
+    db::entries,
+    entries::{
+        AuthStatus, STATUS_PENDING, STATUS_READY, assert_logged_in, dir::get_dir_info,
+        get_ownerlist, split_name,
+    },
+    not_found, storage,
 };
 
 #[derive(Debug, serde::Deserialize)]
@@ -64,6 +68,14 @@ pub async fn head_file(
         .await?;
 
     let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_str("max-age=0, must-revalidate").unwrap(),
+    );
+    headers.insert(
+        header::ETAG,
+        HeaderValue::from_str(file_entry.reference_id.as_str()).unwrap(),
+    );
 
     if let Some(content_type) = head_resp.content_type() {
         headers.insert(
@@ -126,13 +138,21 @@ pub async fn get_file(
             ));
         }
     };
+    if let Some(tag) = headers.get(header::IF_NONE_MATCH) {
+        if tag.as_bytes() == file_entry.reference_id.as_bytes() {
+            return Ok(StatusCode::NOT_MODIFIED.into_response());
+        }
+    }
 
     let range_header = headers.get(header::RANGE);
 
-    let resp = storage::get_storage_response(&storage_path, &appstate, range_header).await?;
-
-    // resp.headers_mut()
-    //     .insert("Cache-Control", HeaderValue::from_str("no-cache").unwrap());
+    let resp = storage::get_storage_response(
+        &storage_path,
+        &file_entry.reference_id,
+        range_header,
+        &appstate,
+    )
+    .await?;
 
     Ok(resp)
 }
@@ -140,6 +160,7 @@ pub async fn get_file(
 pub async fn get_thumbnail(
     State(appstate): State<AppState>,
     Path(path): Path<String>,
+    headers: HeaderMap,
     Extension(auth): Extension<AuthStatus>,
 ) -> ApiResult<impl IntoResponse> {
     let (dir, name) = split_name(&path);
@@ -155,11 +176,19 @@ pub async fn get_thumbnail(
         return Err(not_found());
     };
 
+    if let Some(tag) = headers.get(header::IF_NONE_MATCH) {
+        if tag.as_bytes() == file_entry.reference_id.as_bytes() {
+            return Ok(StatusCode::NOT_MODIFIED.into_response());
+        }
+    }
+
     let Some(thumbnail_path) = file_entry.thumbnail_path else {
         return Err(not_found());
     };
 
-    let resp = storage::get_storage_response(&thumbnail_path, &appstate, None).await?;
+    let resp =
+        storage::get_storage_response(&thumbnail_path, &file_entry.reference_id, None, &appstate)
+            .await?;
 
     Ok(resp)
 }
@@ -179,8 +208,6 @@ pub async fn init_upload(
     let (dir, name) = split_name(&path);
     let token = assert_logged_in(&auth)?;
     let (owner, owner_type) = get_dir_info(dir, &appstate, &auth).await?;
-
-    
 
     let file_ext = name.rfind(".").map(|u| &name[u..]).unwrap_or("");
 
@@ -238,9 +265,6 @@ pub async fn finish_upload(
 ) -> ApiResult<()> {
     let (dir, name) = split_name(&path);
 
-    info!("FINISH UPLOAD FOR: {dir} / {name}");
-    info!("WITH GROUPS: {:#?}",get_groups(&auth));
-
     let entry = entries::Entity::find()
         .filter(entries::Column::Dir.eq(dir))
         .filter(entries::Column::Name.eq(name))
@@ -248,8 +272,6 @@ pub async fn finish_upload(
         .one(&appstate.db)
         .await?
         .ok_or_else(|| not_found())?;
-
-    info!("ENTRY HIT: {entry:#?}");
 
     let storage_path = entry.storage_path.clone().unwrap();
 
@@ -267,7 +289,6 @@ pub async fn finish_upload(
 
     let thumb_res: anyhow::Result<()> = tokio::task::spawn_blocking(move || {
         let thumb = thumbnailer.get(&temp_path_clone)?;
-        info!("Saving thumbnail to {}", thumbnail_path_clone);
         thumb.save(thumbnail_path_clone)?;
 
         Ok(())
@@ -275,15 +296,16 @@ pub async fn finish_upload(
     .await
     .unwrap();
 
-    storage::upload_file(&thumbnail_name, &appstate, &thumbnail_path).await?;
     tokio::fs::remove_file(&temp_path).await?;
-    tokio::fs::remove_file(&thumbnail_path).await?;
 
     let mut active_model = entries::ActiveModel::from(entry);
     active_model.status = ActiveValue::Set(STATUS_READY.to_string());
 
     match thumb_res {
         Ok(_) => {
+            storage::upload_file(&thumbnail_name, &appstate, &thumbnail_path).await?;
+
+            tokio::fs::remove_file(&thumbnail_path).await?;
             active_model.thumbnail_path = ActiveValue::Set(Some(thumbnail_name));
         }
         Err(err) => info!("Failed to create or save thumbnail for {dir}/{name} with {err}"),

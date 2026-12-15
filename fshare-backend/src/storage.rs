@@ -48,8 +48,9 @@ async fn get_client(endpoint: String, use_legacy_format: bool) -> aws_sdk_s3::Cl
 
 pub async fn get_storage_response(
     key: &str,
-    appstate: &AppState,
+    reference_id: &str,
     range_header: Option<&HeaderValue>,
+    appstate: &AppState,
 ) -> anyhow::Result<Response> {
     let mut builder = appstate
         .s3_client
@@ -133,6 +134,12 @@ pub async fn get_storage_response(
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_str(&content_type)?);
 
     headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_str("max-age=0, must-revalidate").unwrap(),
+    );
+    headers.insert(header::ETAG, HeaderValue::from_str(reference_id).unwrap());
 
     if let Some(content_range) = content_range {
         headers.insert(
