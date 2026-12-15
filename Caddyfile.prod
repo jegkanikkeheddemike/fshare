@@ -1,4 +1,6 @@
 http://f-skipper.com {
+	encode zstd gzip
+
     @api {
 		path /tree
 		path /search
@@ -28,8 +30,6 @@ http://f-skipper.com {
 
 	handle {
 		root * /srv
-
-        encode zstd gzip
 
 		try_files {path} /index.html
 		file_server
