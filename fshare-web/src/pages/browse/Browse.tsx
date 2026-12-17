@@ -26,7 +26,6 @@ type BrowseContextData = {
     currentPage: string,
     pendingPage: string | null,
     dirs: Record<string, DirContent>
-    meatball: string | null,
     lastRequestAuth: boolean,
 }
 
@@ -43,7 +42,6 @@ export const BrowsePage = () => {
         currentPage: "/INITAL_MISSING_PAGE_LOAD",
         pendingPage: null,
         dirs: {},
-        meatball: null,
         lastRequestAuth: false,
     });
 
@@ -99,8 +97,6 @@ export const BrowsePage = () => {
         currentPage: () => browseContextData.currentPage,
         isPagePending: () => browseContextData.pendingPage !== null,
         currentHighLight: () => null,
-        getMeatball: () => browseContextData.meatball,
-        setMeatball: (meatball) => setBrowseContextData(context => ({ ...context, meatball }))
     }), [browseContextData])
 
     return <BrowseContext value={browseContextAccess}>

@@ -38,8 +38,6 @@ export type BrowseContextAccess = {
     isPagePending: () => boolean;
     currentDir: () => DirEntryData[];
     currentHighLight: () => string | null;
-    getMeatball: () => string | null;
-    setMeatball: (mb: string | null) => void;
 }
 
 export const BrowseContext = createContext<BrowseContextAccess | null>(null);

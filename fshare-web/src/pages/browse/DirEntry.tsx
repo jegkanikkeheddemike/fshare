@@ -38,9 +38,12 @@ export const DirEntry = (props: DirEntryProps) => {
         }
     }, [isHighlighted])
 
+
+
+
     const content = <div ref={selfRef}
         className={`
-            rounded-md w-full h-full bg-amber-50 
+            rounded-md w-full h-full bg-amber-50 hover:bg-amber-100 
             flex flex-row justify-between 
             ${isHighlighted ? "outline-amber-500 outline-4 outline-solid scrollToMe" : ""} 
             ${(entry.is_pending || browseContext.isPagePending()) ? "opacity-80 pointer-events-none" : ""}
@@ -53,6 +56,19 @@ export const DirEntry = (props: DirEntryProps) => {
             {entry.is_dir && !entry.is_private_root && <Icon {...getFileTypeIconProps({ type: FileIconType.folder, size: 96 })} />}
         </div>
         <div className="flex h-full min-w-0 flex-col items-end relative">
+            <p className="mt-6 mx-3 mb-3 text-right whitespace-normal wrap-anywhere line-clamp-2">
+                {entry.relative_name}
+            </p>
+        </div>
+    </div>
+
+    return <div className="m-4 w-10/12 md:w-72 h-24 relative">
+
+
+        {entry.is_dir && <Link to={`/browse/${entryPath(entry)}`}>{content}</Link>}
+        {!entry.is_dir && <a href={`/file/${entryPath(entry)}`}>{content}</a>}
+
+        {auth.isAuthenticated && !entry.is_private_root && <div className="absolute right-0 top-0 z-20">
             <Menu positioning={{
                 position: "after",
                 align: "start",
@@ -62,10 +78,7 @@ export const DirEntry = (props: DirEntryProps) => {
                     <button
                         type="button"
                         aria-label="File actions"
-                        className={`
-                            shrink-0 hover:bg-amber-200 rounded-2xl px-1 mt-1 cursor-pointer 
-                            ${(!auth.isAuthenticated || entry.is_private_root) ? "invisible" : ""
-                        }`}
+                        className="hover:bg-amber-200 rounded-2xl px-1 mt-1"
                     >
                         <img
                             src={meatball}
@@ -75,9 +88,7 @@ export const DirEntry = (props: DirEntryProps) => {
                     </button>
                 </MenuTrigger>
 
-                <MenuPopover
-                    className="min-w-36"
-                >
+                <MenuPopover className="min-w-36">
                     <MenuList>
                         <MenuItem>Rename</MenuItem>
                         <MenuItem>Move</MenuItem>
@@ -85,15 +96,6 @@ export const DirEntry = (props: DirEntryProps) => {
                     </MenuList>
                 </MenuPopover>
             </Menu>
-            <p className="-mt-1 mx-3 mb-3 text-right whitespace-normal wrap-anywhere line-clamp-2">
-                {entry.relative_name}
-            </p>
-        </div>
+        </div>}
     </div>
-
-    if (entry.is_dir) {
-        return <Link className="m-4 w-10/12 md:w-72 h-24" to={`/browse/${entryPath(entry)}`}>{content}</Link>
-    } else {
-        return <a className="m-4 w-10/12 md:w-72 h-24" href={`/file/${entryPath(entry)}`}>{content}</a>;
-    }
 }
