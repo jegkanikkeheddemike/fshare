@@ -3,6 +3,13 @@ import { BrowseContext, entryPath, type DirEntryData } from "./BrowseContext"
 import { useContext, useEffect, useRef } from "react";
 import { Thumbnail } from "../../components/Thumbnail";
 import { Icon } from "@fluentui/react";
+import {
+    Menu,
+    MenuTrigger,
+    MenuPopover,
+    MenuList,
+    MenuItem,
+} from "@fluentui/react-components";
 import { FileIconType, getFileTypeIconProps } from "@fluentui/react-file-type-icons";
 import { useAuth } from "react-oidc-context";
 import meatball from "../../assets/meatball.svg"
@@ -31,13 +38,10 @@ export const DirEntry = (props: DirEntryProps) => {
         }
     }, [isHighlighted])
 
-    const meatballHover = browseContext.getMeatball() === entry.reference_id;
-
     const content = <div ref={selfRef}
         className={`
             rounded-md w-full h-full bg-amber-50 
             flex flex-row justify-between 
-            ${!meatballHover ? "hover:bg-amber-100" : ""} 
             ${isHighlighted ? "outline-amber-500 outline-4 outline-solid scrollToMe" : ""} 
             ${(entry.is_pending || browseContext.isPagePending()) ? "opacity-80 pointer-events-none" : ""}
         `} >
@@ -49,50 +53,38 @@ export const DirEntry = (props: DirEntryProps) => {
             {entry.is_dir && !entry.is_private_root && <Icon {...getFileTypeIconProps({ type: FileIconType.folder, size: 96 })} />}
         </div>
         <div className="flex h-full min-w-0 flex-col items-end relative">
-            {<div className={`shrink-0 overflow-hidden hover:bg-amber-200 rounded-2xl px-1 mt-1 ${(!auth.isAuthenticated || entry.is_private_root) ? "invisible" : ""}`}
-                onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    browseContext.setMeatball(entry.reference_id);
-                }}
-            >
-                <img src={meatball} width={30} style={{ marginTop: -4, marginBottom: -4 }} />
-            </div>}
+            <Menu positioning={{
+                position: "after",
+                align: "start",
+                offset: 4,
+            }}>
+                <MenuTrigger>
+                    <button
+                        type="button"
+                        aria-label="File actions"
+                        className={`
+                            shrink-0 hover:bg-amber-200 rounded-2xl px-1 mt-1 cursor-pointer 
+                            ${(!auth.isAuthenticated || entry.is_private_root) ? "invisible" : ""
+                        }`}
+                    >
+                        <img
+                            src={meatball}
+                            width={30}
+                            style={{ marginTop: -4, marginBottom: -4 }}
+                        />
+                    </button>
+                </MenuTrigger>
 
-            {meatballHover && <div className="w-36 absolute -right-36 top-0 z-30 rounded-2xl">
-                <button className="h-12 w-full bg-gray-300 hover:bg-gray-400" onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    // deleteItem(entry.relative_name);
-                }}>Delete</button>
-                <button className="h-12 w-full bg-gray-300 hover:bg-gray-400" onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    const newName = prompt("Enter new name:", entry.relative_name);
-                    if (newName) {
-                        // renameItem(entry.relative_name, newName);
-                    }
-                }}>Rename</button>
-                <button className="h-12 w-full bg-gray-300 hover:bg-gray-400" onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    // stopActiveMeatball();
-                    // moveItem(entry.relative_name);
-                }}>Move</button>
-
-
-                {entry.access_key && <button className="h-12 w-full bg-gray-300 hover:bg-gray-400" onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    const durationStr = prompt("Link valid duration (seconds):");
-                    const duration = Number(durationStr);
-                    if (Number.isNaN(duration)) {
-                        alert("Invalid duration")
-                        return;
-                    }
-                    // createPublicLink(duration);
-                }}>Create public link</button>}
-            </div>}
+                <MenuPopover
+                    className="min-w-36"
+                >
+                    <MenuList>
+                        <MenuItem>Rename</MenuItem>
+                        <MenuItem>Move</MenuItem>
+                        <MenuItem>Delete</MenuItem>
+                    </MenuList>
+                </MenuPopover>
+            </Menu>
             <p className="-mt-1 mx-3 mb-3 text-right whitespace-normal wrap-anywhere line-clamp-2">
                 {entry.relative_name}
             </p>

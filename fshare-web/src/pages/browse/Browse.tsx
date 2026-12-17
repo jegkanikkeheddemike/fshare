@@ -4,6 +4,7 @@ import { api_json } from "../../api";
 
 import { BrowseContext, type BrowseContextAccess, type DirContent } from "./BrowseContext";
 import { DirList } from "./DirList";
+import { useAuth } from "react-oidc-context";
 
 
 
@@ -26,6 +27,7 @@ type BrowseContextData = {
     pendingPage: string | null,
     dirs: Record<string, DirContent>
     meatball: string | null,
+    lastRequestAuth: boolean,
 }
 
 
@@ -33,20 +35,24 @@ export const BrowsePage = () => {
     const { "*": rawPath } = useParams();
     const path = rawPath || "";
 
+    const auth = useAuth();
+
     const [errors, setErrors] = useState<string[]>([]);
 
     const [browseContextData, setBrowseContextData] = useState<BrowseContextData>({
         currentPage: "/INITAL_MISSING_PAGE_LOAD",
         pendingPage: null,
         dirs: {},
-        meatball: null
+        meatball: null,
+        lastRequestAuth: false,
     });
 
     useEffect(() => {
         // If just changed page and is not loading new page
         if (
             (path != browseContextData.currentPage && browseContextData.pendingPage === null)
-            || browseContextData.dirs[path] === undefined    
+            || browseContextData.dirs[path] === undefined
+            || browseContextData.lastRequestAuth !== auth.isAuthenticated
         ) {
             setTimeout(() => setBrowseContextData(context => ({ ...context, pendingPage: path })), 0);
             api_json<DirContent>(`/dir/${path}`).then(res => {
@@ -63,7 +69,8 @@ export const BrowsePage = () => {
                     const newContext = {
                         ...context,
                         currentPage: path,
-                        pendingPage: null
+                        pendingPage: null,
+                        lastRequestAuth: auth.isAuthenticated,
                     };
 
                     newContext.dirs[path] = res.data;
@@ -72,7 +79,7 @@ export const BrowsePage = () => {
             })
 
         }
-    }, [path, browseContextData, setBrowseContextData])
+    }, [path, browseContextData, setBrowseContextData, auth])
 
     useEffect(() => {
         errors.forEach(console.error);

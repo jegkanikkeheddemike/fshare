@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fluentui/react": "^8.125.7",
+    "@fluentui/react-components": "^9.75.3",
     "@fluentui/react-file-type-icons": "^8.18.1",
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.22.0",

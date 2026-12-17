@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "react-oidc-context";
 import { Link, useLocation } from "react-router";
 import { SearchBar } from "./Searchbar";
+import { Spinner } from "@fluentui/react";
 
 export const Header = () => {
     const auth = useAuth();
@@ -38,13 +39,14 @@ export const Header = () => {
         </div>
         <div className="w-full md:w-fit h-full flex flex-row items-center justify-between md:justify-start">
             <SearchBar />
-            {!auth.isAuthenticated &&
+            {!auth.isAuthenticated && ! auth.isLoading &&
                 <button className="px-4 py-2 m-2 rounded bg-gray-400 hover:bg-gray-500 hover:cursor-pointer" onClick={() => {
                     auth.signinRedirect({ state: { returnTo: window.location.pathname } })
                 }}>
                     Login
                 </button>
             }
+            {!auth.isAuthenticated && auth.isLoading && <Spinner className="p-4 m-2"/>}
             {auth.isAuthenticated && <button className="px-4 py-2 m-2 rounded bg-gray-400 hover:bg-gray-500 hover:cursor-pointer" onClick={() => {
                 if (location.pathname.startsWith(encodeURI("/browse/My Files"))) {
                     auth.signoutRedirect({ post_logout_redirect_uri: window.location.origin + "/browse/" })

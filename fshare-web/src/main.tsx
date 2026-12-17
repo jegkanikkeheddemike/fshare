@@ -34,13 +34,13 @@ const oidcConfig: AuthProviderProps = {
     debugger;
     const returnTo = (resp?.state as { returnTo?: string })?.returnTo;
     handleReturnTo(returnTo);
-  }
+  },
 };
 
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider {...oidcConfig} userManager={userManager} >
+    <AuthProvider {...oidcConfig} userManager={userManager}  >
       <App />
     </AuthProvider>
   </StrictMode>
