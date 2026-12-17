@@ -7,7 +7,6 @@ import { AuthProvider, type AuthProviderProps } from 'react-oidc-context'
 import { initializeFileTypeIcons } from '@fluentui/react-file-type-icons';
 import { userManager } from './oidc.ts';
 import { FluentProvider } from '@fluentui/react-components';
-import { fsAppTheme } from './theme/theme.ts';
 
 
 // Register icons and pull the fonts from the default Microsoft Fluent CDN:
@@ -43,7 +42,7 @@ const oidcConfig: AuthProviderProps = {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider {...oidcConfig} userManager={userManager}  >
-      <FluentProvider >
+      <FluentProvider>
         <App />
 
       </FluentProvider>
