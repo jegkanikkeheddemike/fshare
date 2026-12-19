@@ -87,7 +87,7 @@ export const DirEntry = (props: DirEntryProps) => {
                 <MenuPopover >
                     <MenuList className="min-w-36 p-0 bg-amber-50 shadow-sm shadow-amber-900 rounded-md overflow-hidden">
                         <MenuItem onClick={() => browseContext.openPrompt("rename", entry.reference_id)} ><div className="-mx-1 p-2 hover:bg-amber-100">Rename</div></MenuItem>
-                        <MenuItem ><div className="-mx-1 p-2 hover:bg-amber-100">Move</div></MenuItem>
+                        <MenuItem onClick={() => browseContext.openPrompt("move", entry.reference_id)}  ><div className="-mx-1 p-2 hover:bg-amber-100">Move</div></MenuItem>
                         <MenuItem onClick={() => browseContext.openPrompt("delete", entry.reference_id)}  ><div className="-mx-1 p-2 hover:bg-amber-100">Delete</div></MenuItem>
                     </MenuList>
                 </MenuPopover>

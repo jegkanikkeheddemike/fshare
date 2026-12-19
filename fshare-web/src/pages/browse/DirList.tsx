@@ -5,6 +5,7 @@ import { RenamePrompt } from "./actions/RenamePrompt";
 import { UploadMenu } from "./UploadMenu";
 import { MkdirPrompt } from "./actions/MkdirPrompt";
 import { DeletePrompt } from "./actions/DeletePrompt";
+import { MovePrompt } from "./actions/MovePrompt";
 
 export const DirList = () => {
     const browse = useContext(BrowseContext)!;
@@ -21,6 +22,7 @@ export const DirList = () => {
                 {prompt.prompt === "rename" && <RenamePrompt entry={prompt.entry!} />}
                 {prompt.prompt === "mkdir" && <MkdirPrompt />}
                 {prompt.prompt === "delete" && <DeletePrompt entry={prompt.entry!} />}
+                {prompt.prompt === "move" && <MovePrompt entry={prompt.entry!} />}
             </>}
         </div>
         <UploadMenu />

@@ -1,4 +1,5 @@
-import { Input, Spinner } from "@fluentui/react-components"
+import { Input } from "@fluentui/react-components"
+import { Spinner } from "@fluentui/react";
 import { InputPrompt } from "../../../components/InputPrompt"
 import { useCallback, useContext, useState } from "react"
 import { BrowseContext, type DirEntryData } from "../BrowseContext"
@@ -36,7 +37,7 @@ export const RenamePrompt = (props: RenamePromptProps) => {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
             />
-            {loading && <Spinner className="ml-3 p-2" size="extra-tiny" />}
+            {loading && <Spinner />}
             <input type="submit" className="hidden"></input>
         </form>
     </InputPrompt>

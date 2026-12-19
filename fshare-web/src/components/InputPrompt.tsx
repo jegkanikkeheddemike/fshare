@@ -13,7 +13,7 @@ import {
 
 type InputPromptProps = {
     title: string,
-    children: ReactNode| ReactNode[],
+    children: ReactNode | ReactNode[],
     onConfirm: () => void;
     onCancel: () => void;
 };
@@ -44,17 +44,23 @@ export function InputPrompt({
 
                     <DialogActions>
                         <Button
+                            className="hover:bg-amber-100"
                             appearance="secondary"
                             onClick={onCancel}
                         >
-                            Cancel
+                            <span className="hover:bg-amber-100 px-3 py-2 rounded-md outline-sm outline-amber-900">
+                                CANCEL
+                            </span>
                         </Button>
 
                         <Button
+
                             appearance="primary"
                             onClick={onConfirm}
                         >
-                            OK
+                            <span className="hover:bg-amber-100 px-3 py-2 rounded-md outline-sm outline-amber-900">
+                                OK
+                            </span>
                         </Button>
                     </DialogActions>
                 </DialogBody>

@@ -1,12 +1,12 @@
-import { Spinner } from "@fluentui/react-components"
+import { Spinner } from "@fluentui/react";
 import { InputPrompt } from "../../../components/InputPrompt"
 import { useCallback, useContext, useState } from "react"
 import { BrowseContext, type DirEntryData } from "../BrowseContext"
 
-export type RenamePromptProps = {
+export type DeletePromptProps = {
     entry: DirEntryData,
 }
-export const DeletePrompt = (props: RenamePromptProps) => {
+export const DeletePrompt = (props: DeletePromptProps) => {
     const { entry } = props;
     const browse = useContext(BrowseContext)!;
 
@@ -29,7 +29,7 @@ export const DeletePrompt = (props: RenamePromptProps) => {
             deleteEntry();
         }} className="flex flex-col items-center p-2">
             <p>Are you sure you want to delete {entry.relative_name}?</p>
-            {loading && <Spinner className="ml-3 p-2" size="extra-tiny" />}
+            {loading && <Spinner />}
             <input type="submit" className="hidden"></input>
         </form>
     </InputPrompt>

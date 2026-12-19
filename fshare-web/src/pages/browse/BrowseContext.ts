@@ -46,7 +46,8 @@ export type BrowseContextAccess = {
     closePrompt: () => void;
     renameEntry: (entry: DirEntryData, newName: string) => Promise<ApiError | null>,
     mkdir: (relativeName: string) => Promise<ApiError | null>,
-    delete: (entry: DirEntryData) => Promise<ApiError | null>
+    delete: (entry: DirEntryData) => Promise<ApiError | null>,
+    moveEntry: (entry: DirEntryData, chosenDir: string) => Promise<ApiError | null>
 }
 
 export const BrowseContext = createContext<BrowseContextAccess | null>(null);

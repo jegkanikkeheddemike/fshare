@@ -207,7 +207,20 @@ export const BrowsePage = () => {
             await this.refreshPage();
 
             return null;
-        }
+        },
+        async moveEntry(this, entry, chosenDir) {
+            const res = await api(`/move/${path}${entry.relative_name}`, {
+                method: "post",
+                body: JSON.stringify({ new_dir: chosenDir })
+            });
+            if (!res.ok) {
+                console.error(res.error);
+                return res.error;
+            }
+            await this.refreshPage();
+
+            return null;
+        },
 
     }), [browseContextData, path])
 

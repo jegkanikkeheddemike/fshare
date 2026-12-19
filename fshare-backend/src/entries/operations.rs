@@ -1,7 +1,6 @@
 use axum::{
     Extension, Json,
     extract::{Path, State},
-    
 };
 use axum_anyhow::ApiResult;
 
@@ -11,16 +10,15 @@ use sea_orm::{
 };
 
 use crate::{
-    AppState, db::{access_keys, entries}, entries::{AuthStatus, dir::{get_dir_entries, get_dir_info}, get_ownerlist, split_name}, not_found, storage,
+    AppState,
+    db::{access_keys, entries},
+    entries::{
+        AuthStatus,
+        dir::{get_dir_entries, get_dir_info},
+        get_ownerlist, split_name,
+    },
+    not_found, storage,
 };
-
-
-
-
-
-
-
-
 
 async fn delete_recursive(appstate: &AppState, path: String, auth: &AuthStatus) -> ApiResult<()> {
     let (dir, name) = super::split_name(&path);
@@ -75,8 +73,6 @@ pub async fn delete(
 ) -> ApiResult<()> {
     delete_recursive(&appstate, path, &auth).await
 }
-
-
 
 #[derive(Debug, serde::Deserialize)]
 pub struct RenameRequest {
@@ -133,6 +129,7 @@ pub async fn move_entry(
     Extension(auth): Extension<AuthStatus>,
     Json(MoveRequest { new_dir }): Json<MoveRequest>,
 ) -> ApiResult<()> {
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     let (owner, owner_type) = get_dir_info(&new_dir, &appstate, &auth).await?;
 
     move_recursive(&auth, &appstate, &path, &new_dir, &owner, &owner_type).await
