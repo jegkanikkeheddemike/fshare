@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { api } from "../api";
+import { api_raw } from "../api";
 import { Link } from "react-router";
 import { Spinner } from "@fluentui/react";
 import { useClickAway } from "../shared/useClickAway";
@@ -45,7 +45,7 @@ export const SearchBar = () => {
             setLoadingCount(c => c + 1);
             try {
 
-                const resp = await api(`/search?q=${query}`);
+                const resp = await api_raw(`/search?q=${query}`);
                 if (!resp.ok) {
                     console.error("SEARCH ERROR", resp);
                     return;

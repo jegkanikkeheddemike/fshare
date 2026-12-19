@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
-import { api_json } from "../../api";
+import { api_json, api } from "../../api";
 
-import { BrowseContext, type BrowseContextAccess, type DirContent } from "./BrowseContext";
+import { BrowseContext, entryPath, type BrowseContextAccess, type DirContent, type DirEntryData, type PromptType } from "./BrowseContext";
 import { DirList } from "./DirList";
 import { useAuth } from "react-oidc-context";
-
-
 
 
 // type UploadInfo = {
@@ -27,8 +25,41 @@ type BrowseContextData = {
     pendingPage: string | null,
     dirs: Record<string, DirContent>
     lastRequestAuth: boolean,
+    openPrompt: PromptType,
+    openPromptEntry: null | DirEntryData,
 }
 
+const PAGE_FETCH_LOCK: { promise: null | Promise<void>, resolver: null | (() => void) } = {
+    promise: null,
+    resolver: null,
+}
+
+const pageIsFetching = () => PAGE_FETCH_LOCK.promise !== null;
+const lockPageFetch = () => {
+    if (pageIsFetching()) {
+        throw new Error("Page fetch is already locked");
+    }
+
+    PAGE_FETCH_LOCK.promise = new Promise<void>(resolve => {
+        PAGE_FETCH_LOCK.resolver = resolve;
+    });
+    console.log("LOCKED PAGE");
+}
+
+const unlockPageFetch = () => {
+    if (!pageIsFetching()) {
+        throw Error("Page fetch is not locked");
+    }
+    console.log("UNLOCKED PAGE")
+    PAGE_FETCH_LOCK.promise = null;
+    PAGE_FETCH_LOCK.resolver!();
+}
+
+const waitForPageFetch = async () => {
+    if (PAGE_FETCH_LOCK.promise != null) {
+        await PAGE_FETCH_LOCK.promise;
+    }
+}
 
 export const BrowsePage = () => {
     const { "*": rawPath } = useParams();
@@ -40,42 +71,41 @@ export const BrowsePage = () => {
 
     const [browseContextData, setBrowseContextData] = useState<BrowseContextData>({
         currentPage: "/INITAL_MISSING_PAGE_LOAD",
-        pendingPage: null,
+        pendingPage: path,
         dirs: {},
         lastRequestAuth: false,
+        openPrompt: null,
+        openPromptEntry: null,
     });
 
     useEffect(() => {
-        // If just changed page and is not loading new page
         if (
-            (path != browseContextData.currentPage && browseContextData.pendingPage === null)
-            || browseContextData.dirs[path] === undefined
-            || browseContextData.lastRequestAuth !== auth.isAuthenticated
+            (!pageIsFetching() &&
+                (browseContextData.dirs[path] === undefined
+                    || browseContextData.currentPage !== path
+                    || browseContextData.pendingPage !== null
+                    || browseContextData.lastRequestAuth !== auth.isAuthenticated))
         ) {
-            setTimeout(() => setBrowseContextData(context => ({ ...context, pendingPage: path })), 0);
-            api_json<DirContent>(`/dir/${path}`).then(res => {
-                if (!res.ok) {
-                    setErrors(errors => [...errors, `Failed to load dir ${path} due to ${res.error.title}`])
-                    return;
-                }
-                setBrowseContextData(context => {
-                    // Check if still relevant
-                    if (context.pendingPage !== path) {
-                        return context;
-                    }
+            lockPageFetch();
 
-                    const newContext = {
+            api_json<DirContent>(`/dir/${path}`).then(res => {
+                unlockPageFetch(); // This NEEEDS to be outside setBrowse...
+                setBrowseContextData(context => {
+                    const newContext: BrowseContextData = {
                         ...context,
                         currentPage: path,
                         pendingPage: null,
                         lastRequestAuth: auth.isAuthenticated,
                     };
+                    if (res.ok) {
+                        newContext.dirs[path] = res.data;
+                    } else {
+                        setErrors(errors => [...errors, `Failed to load dir ${path} due to ${res.error.title}`])
+                    }
 
-                    newContext.dirs[path] = res.data;
                     return newContext;
                 })
             })
-
         }
     }, [path, browseContextData, setBrowseContextData, auth])
 
@@ -95,9 +125,91 @@ export const BrowsePage = () => {
             return browseContextData.dirs[browseContextData.currentPage]?.entries || []
         },
         currentPage: () => browseContextData.currentPage,
-        isPagePending: () => browseContextData.pendingPage !== null,
+        isPagePending: () => pageIsFetching(),
+        refreshPage: async () => {
+            setBrowseContextData(data => ({
+                ...data,
+                pendingPage: path
+            }));
+
+            return waitForPageFetch();
+        },
         currentHighLight: () => null,
-    }), [browseContextData])
+        openPrompt(prompt, entryReference?: string) {
+            const dir = this.currentDir();
+
+            let entry = null;
+            if (entryReference) {
+                if (dir.length === 0) {
+                    console.error(`Tried opening ${prompt} prompt but currentDir is empty`);
+                    return;
+                }
+                entry = dir.find(e => e.reference_id === entryReference);
+                if (!entry) {
+                    console.error(`Tried to create ${prompt} prompt entry with reference ${entryReference} but it is not in current dir`);
+                    return;
+                }
+            }
+            setBrowseContextData(data => ({
+                ...data,
+                openPrompt: prompt,
+                openPromptEntry: entry,
+            }));
+        },
+        currentPrompt: () => {
+            const { openPrompt, openPromptEntry } = browseContextData;
+            return { prompt: openPrompt, entry: openPromptEntry };
+        },
+        closePrompt: () => {
+            setBrowseContextData(data => ({
+                ...data,
+                openPrompt: null,
+                openPromptEntry: null
+            }));
+        },
+        async renameEntry(this, entry: DirEntryData, newName: string) {
+            const oldPath = entryPath(entry);
+
+            const res = await api(`/rename/${oldPath}`, {
+                method: "post",
+                body: JSON.stringify({
+                    new_name: newName
+                }),
+            });
+            if (!res.ok) {
+                console.error(res.error);
+                return res.error;
+            }
+            await this.refreshPage();
+
+            return null;
+        },
+        async mkdir(this, relativeName: string) {
+            const res = await api(`/mkdir/${path}${relativeName}`, {
+                method: "post"
+            });
+            if (!res.ok) {
+                console.error(res.error);
+                return res.error;
+            }
+            await this.refreshPage();
+
+            return null;
+        },
+        async delete(this, entry: DirEntryData) {
+            const res = await api(`/delete/${path}${entry.relative_name}`, {
+                method: "post"
+            });
+            if (!res.ok) {
+                console.error(res.error);
+                return res.error;
+            }
+            await this.refreshPage();
+
+            return null;
+        }
+
+    }), [browseContextData, path])
 
     return <BrowseContext value={browseContextAccess}>
         <DirList />

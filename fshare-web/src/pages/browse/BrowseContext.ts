@@ -1,4 +1,5 @@
 import { createContext } from "react"
+import type { ApiError } from "../../api";
 
 export type DirEntryData = {
     relative_name: string,
@@ -32,12 +33,20 @@ export type DirContent = {
     entries: DirEntryData[]
 }
 
+export type PromptType = null | "rename" | "mkdir" | "delete" | "move";
 
 export type BrowseContextAccess = {
     currentPage: () => string;
     isPagePending: () => boolean;
+    refreshPage: () => Promise<void>;
     currentDir: () => DirEntryData[];
     currentHighLight: () => string | null;
+    openPrompt: (prompt: PromptType, entryReference?: string) => void;
+    currentPrompt: () => { prompt: PromptType, entry: DirEntryData | null } | null;
+    closePrompt: () => void;
+    renameEntry: (entry: DirEntryData, newName: string) => Promise<ApiError | null>,
+    mkdir: (relativeName: string) => Promise<ApiError | null>,
+    delete: (entry: DirEntryData) => Promise<ApiError | null>
 }
 
 export const BrowseContext = createContext<BrowseContextAccess | null>(null);

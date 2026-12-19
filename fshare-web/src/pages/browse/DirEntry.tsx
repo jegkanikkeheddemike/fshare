@@ -38,15 +38,11 @@ export const DirEntry = (props: DirEntryProps) => {
         }
     }, [isHighlighted])
 
-
-
-
     const content = <div ref={selfRef}
         className={`
             rounded-md w-full h-full bg-amber-50 hover:bg-amber-100 
             flex flex-row justify-between 
             ${isHighlighted ? "outline-amber-500 outline-4 outline-solid scrollToMe" : ""} 
-            ${(entry.is_pending || browseContext.isPagePending()) ? "opacity-80 pointer-events-none" : ""}
         `} >
         <div className="flex flex-row items-center m-2 max-w-36 max-h-20">
             {entry.has_thumbnail && <Thumbnail entry={entry} size="large" />}
@@ -62,7 +58,7 @@ export const DirEntry = (props: DirEntryProps) => {
         </div>
     </div>
 
-    return <div className="m-4 w-10/12 md:w-72 h-24 relative">
+    return <div className={`m-4 w-10/12 md:w-72 h-24 relative ${(entry.is_pending || browseContext.isPagePending()) ? "opacity-80 pointer-events-none" : ""}`}>
 
 
         {entry.is_dir && <Link to={`/browse/${entryPath(entry)}`}>{content}</Link>}
@@ -71,14 +67,14 @@ export const DirEntry = (props: DirEntryProps) => {
         {auth.isAuthenticated && !entry.is_private_root && <div className="absolute right-0 top-0 z-20">
             <Menu positioning={{
                 position: "after",
-                align: "start",
+                align: "top",
                 offset: 4,
             }}>
                 <MenuTrigger>
                     <button
                         type="button"
                         aria-label="File actions"
-                        className="hover:bg-amber-200 rounded-2xl px-1 mt-1"
+                        className="hover:bg-amber-100 rounded-2xl px-1 mt-1"
                     >
                         <img
                             src={meatball}
@@ -88,11 +84,11 @@ export const DirEntry = (props: DirEntryProps) => {
                     </button>
                 </MenuTrigger>
 
-                <MenuPopover className="min-w-36">
-                    <MenuList>
-                        <MenuItem>Rename</MenuItem>
-                        <MenuItem>Move</MenuItem>
-                        <MenuItem>Delete</MenuItem>
+                <MenuPopover >
+                    <MenuList className="min-w-36 p-0 bg-amber-50 shadow-sm shadow-amber-900 rounded-md overflow-hidden">
+                        <MenuItem onClick={() => browseContext.openPrompt("rename", entry.reference_id)} ><div className="-mx-1 p-2 hover:bg-amber-100">Rename</div></MenuItem>
+                        <MenuItem ><div className="-mx-1 p-2 hover:bg-amber-100">Move</div></MenuItem>
+                        <MenuItem onClick={() => browseContext.openPrompt("delete", entry.reference_id)}  ><div className="-mx-1 p-2 hover:bg-amber-100">Delete</div></MenuItem>
                     </MenuList>
                 </MenuPopover>
             </Menu>

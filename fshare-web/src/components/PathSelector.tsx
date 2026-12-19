@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api_raw } from "../api";
 import { Spinner } from "@fluentui/react";
 
 export type PathSelectorProps = {
@@ -16,7 +16,7 @@ export const DirSelector = (props: PathSelectorProps) => {
 
     const [tree, setTree] = useState<null | DirTree>(null);
     useEffect(() => {
-        api("/tree").then(async r => {
+        api_raw("/tree").then(async r => {
             if (!r.ok) {
                 console.error("TODO: Handle tree fetch error");
                 return;

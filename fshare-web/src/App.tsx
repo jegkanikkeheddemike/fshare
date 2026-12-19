@@ -23,16 +23,14 @@ function App() {
 
 
   return (
-    <>
-      <BrowserRouter>
-        <Header />
-        <Routes>
-          <Route path="/auth_callback" element={<AuthCallback />} />
-          <Route path="/browse/*" element={<BrowsePage />} />
-          <Route path="/" element={<Navigate to="/browse/" />} />
-        </Routes>
-      </BrowserRouter>
-    </>
+    <BrowserRouter>
+      <Header />
+      <Routes>
+        <Route path="/auth_callback" element={<AuthCallback />} />
+        <Route path="/browse/*" element={<BrowsePage />} />
+        <Route path="/" element={<Navigate to="/browse/" />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 
