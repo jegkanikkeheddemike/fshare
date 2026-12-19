@@ -2,6 +2,11 @@ import { useContext, useRef, useState } from "react";
 import { useClickAway } from "../../shared/useClickAway";
 import { useAuth } from "react-oidc-context";
 import { BrowseContext } from "./BrowseContext";
+import {
+    Button,
+    Toast,
+    ToastBody,
+} from "@fluentui/react-components";
 
 export const UploadMenu = () => {
     const auth = useAuth();
@@ -15,7 +20,7 @@ export const UploadMenu = () => {
 
     return <>
         {auth.isAuthenticated &&
-            <div className="sticky bottom-0 z-50 flex flex-row-reverse w-full">
+            <div className="sticky bottom-0 z-50 flex flex-row-reverse">
                 <div
                     className="flex flex-col w-fit items-end p-8"
                     ref={menuRef}
@@ -28,7 +33,13 @@ export const UploadMenu = () => {
                             type="file"
                             className="hidden"
                             multiple
-                            onChange={console.log}
+                            onChange={e => {
+                                const files = e.target.files;
+                                if (!files) {
+                                    return
+                                }
+                                browse.uploadFiles([...files])
+                            }}
                             onClick={() => setFileSelectActive(true)}
                         />
 
@@ -53,4 +64,28 @@ export const UploadMenu = () => {
             </div>
         }
     </>
+}
+
+
+
+export const UploadsToast = ({ dismiss }: { dismiss: () => void }) => {
+
+    const browse = useContext(BrowseContext)!;
+    return (
+        <Toast className="bg-amber-50" >
+            <ToastBody className="bg-amber-50 p-3 rounded-md shadow-amber-900 shadow-md min-w-96">
+                <div className="flex flex-row  justify-between items-end">
+                    <h3 className="text-lg">Uploading</h3>
+                    {browse.currentUploads().every(u => u.status !== "uploading") && <Button
+                        onClick={dismiss}
+                        className="bg-amber-100 hover:bg-amber-200 px-3 py-2 rounded-sm outline-sm outline-amber-900"
+                    >Dismiss</Button>}
+                </div>
+                {browse.currentUploads().map(f => <div key={f.name}>
+                    {f.name} {f.status} {f.error ? f.error : `${(f.progess * 100).toFixed(0)}%`}
+
+                </div>)}
+            </ToastBody>
+        </Toast>
+    );
 }

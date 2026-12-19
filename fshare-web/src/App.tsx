@@ -22,7 +22,7 @@ function App() {
   }, [auth]);
 
 
-  return (
+  return <>
     <BrowserRouter>
       <Header />
       <Routes>
@@ -31,7 +31,8 @@ function App() {
         <Route path="/" element={<Navigate to="/browse/" />} />
       </Routes>
     </BrowserRouter>
-  )
+  </>
+
 }
 
 export default App

@@ -35,6 +35,13 @@ export type DirContent = {
 
 export type PromptType = null | "rename" | "mkdir" | "delete" | "move";
 
+export type FileuploadStatus = {
+    name: string,
+    status: "uploading" | "finished" | "failed",
+    progess: number,
+    error?: string,
+}
+
 export type BrowseContextAccess = {
     currentPage: () => string;
     isPagePending: () => boolean;
@@ -48,6 +55,8 @@ export type BrowseContextAccess = {
     mkdir: (relativeName: string) => Promise<ApiError | null>,
     delete: (entry: DirEntryData) => Promise<ApiError | null>,
     moveEntry: (entry: DirEntryData, chosenDir: string) => Promise<ApiError | null>
+    uploadFiles: (files: File[]) => void,
+    currentUploads: () => FileuploadStatus[],
 }
 
 export const BrowseContext = createContext<BrowseContextAccess | null>(null);
