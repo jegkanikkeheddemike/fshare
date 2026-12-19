@@ -73,7 +73,7 @@ export const UploadsToast = ({ dismiss }: { dismiss: () => void }) => {
     const browse = useContext(BrowseContext)!;
     return (
         <Toast className="bg-amber-50" >
-            <ToastBody className="bg-amber-50 p-3 rounded-md shadow-amber-900 shadow-md min-w-96">
+            <ToastBody className="bg-amber-50 p-3 rounded-md shadow-amber-900 shadow-md min-w-96 max-h-96 overflow-y-scroll">
                 <div className="flex flex-row  justify-between items-end">
                     <h3 className="text-lg">Uploading</h3>
                     {browse.currentUploads().every(u => u.status !== "uploading") && <Button

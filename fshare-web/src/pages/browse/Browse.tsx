@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import { api_json, api } from "../../api";
 import { BrowseContext, entryPath, type BrowseContextAccess, type DirContent, type DirEntryData, type FileuploadStatus, type PromptType } from "./BrowseContext";
 import { DirList } from "./DirList";
@@ -65,13 +65,14 @@ export const BrowsePage = () => {
     const path = rawPath || "";
 
     const auth = useAuth();
+    const location = useLocation();
 
     const [errors, setErrors] = useState<string[]>([]);
 
     const { dispatchToast, dismissToast } = useToastController(TOASTER_ID);
 
     const [browseContextData, setBrowseContextData] = useState<BrowseContextData>({
-        currentPage: "/INITAL_MISSING_PAGE_LOAD",
+        currentPage: "",
         pendingPage: path,
         dirs: {},
         lastRequestAuth: false,
@@ -136,7 +137,7 @@ export const BrowsePage = () => {
 
             return waitForPageFetch();
         },
-        currentHighLight: () => null,
+        currentHighLight: () => location.state?.highlight || null,
         openPrompt(prompt, entryReference?: string) {
             const dir = this.currentDir();
 
@@ -296,8 +297,7 @@ export const BrowsePage = () => {
         currentUploads() {
             return browseContextData.uploads;
         },
-
-    }), [browseContextData, path, dispatchToast, dismissToast])
+    }), [browseContextData, path, dispatchToast, dismissToast, location])
 
     return <BrowseContext value={browseContextAccess}>
         <DirList />

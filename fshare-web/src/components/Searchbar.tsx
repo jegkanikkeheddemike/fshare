@@ -76,7 +76,7 @@ export const SearchBar = () => {
                 >
                     {searchResult.map(r => <Link key={r.parent_dir+"/"+r.relative_name} to={r.is_dir ? `/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
                         id={r.parent_dir + "/" + r.relative_name}
-                        state={{ highlight: r.relative_name }}
+                        state={{ highlight: r.reference_id }}
                     >
                         <div className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-row">
                             <div className="flex flex-col justify-between w-full">
