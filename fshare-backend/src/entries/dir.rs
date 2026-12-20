@@ -44,6 +44,7 @@ pub async fn get_root_dir(
             has_thumbnail: false,
             is_pending: false,
             is_private_root: true,
+            reference_id: MY_FILES.to_string(),
         });
         if token.extra.groups.is_some() {
             dir.entries.push(EntryInfo {
@@ -55,6 +56,7 @@ pub async fn get_root_dir(
                 has_thumbnail: false,
                 is_pending: false,
                 is_private_root: true,
+                reference_id: MY_GROUPS.to_string(),
             });
         }
     }
@@ -90,7 +92,7 @@ pub async fn get_dir(
             entries: get_groups(&auth)
                 .into_iter()
                 .map(|g| EntryInfo {
-                    relative_name: g,
+                    relative_name: g.clone(),
                     parent_dir: "My Groups".to_string(),
                     is_dir: true,
                     mime: None,
@@ -98,6 +100,7 @@ pub async fn get_dir(
                     has_thumbnail: false,
                     is_pending: false,
                     is_private_root: true,
+                    reference_id: g,
                 })
                 .collect(),
         }));
@@ -134,6 +137,7 @@ pub async fn get_dir(
                 has_thumbnail: e.thumbnail_path.is_some(),
                 is_pending: e.status != STATUS_READY,
                 is_private_root: false,
+                reference_id: e.reference_id,
             })
         }))
         .await;

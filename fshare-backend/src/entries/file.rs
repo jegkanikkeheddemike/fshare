@@ -161,21 +161,26 @@ pub async fn get_thumbnail(
     State(appstate): State<AppState>,
     Path(path): Path<String>,
     headers: HeaderMap,
+    Query(maybe_access_key): Query<MaybeAccessKey>,
     Extension(auth): Extension<AuthStatus>,
 ) -> ApiResult<impl IntoResponse> {
     let (dir, name) = split_name(&path);
 
-    let file = entries::Entity::find()
-        .filter(entries::Column::Dir.eq(dir))
-        .filter(entries::Column::Name.eq(name))
-        .filter(get_ownerlist(&auth))
-        .one(&appstate.db)
-        .await?;
-
-    let Some(file_entry) = file else {
-        return Err(not_found());
+    let file_entry = match maybe_access_key.access_key {
+        Some(access_key) => {
+            access_key_utils::get_entry_from_key(&path, &access_key, &appstate.db).await?
+        }
+        None => {
+            // Lookup with personal rights
+            entries::Entity::find()
+                .filter(entries::Column::Dir.eq(dir))
+                .filter(entries::Column::Name.eq(name))
+                .filter(get_ownerlist(&auth))
+                .one(&appstate.db)
+                .await?
+                .ok_or_else(|| not_found())?
+        }
     };
-
     if let Some(tag) = headers.get(header::IF_NONE_MATCH) {
         if tag.as_bytes() == file_entry.reference_id.as_bytes() {
             return Ok(StatusCode::NOT_MODIFIED.into_response());

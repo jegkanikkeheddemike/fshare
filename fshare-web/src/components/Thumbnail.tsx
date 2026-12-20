@@ -1,35 +1,16 @@
-import { useEffect, useState } from "react";
-import type { DirEntry } from "../shared/DirEntry";
-import { api } from "../api";
-
+import { entryPath, type DirEntryData } from "../pages/browse/BrowseContext";
 
 export type ThumbnailProps = {
-    entry: DirEntry
+    entry: DirEntryData
     size: "small" | "large"
 }
 
 export const Thumbnail = (props: ThumbnailProps) => {
     const { entry, size } = props;
 
-    const [url, setUrl] = useState<string | null>(null);
+    return <img
+        src={`/thumbnail/${entryPath(entry)}`}
+        className={size === "small" ? "max-w-14 rounded-md" : "max-w-32 rounded-md"}
+    />
 
-    useEffect(() => {
-        if (entry.has_thumbnail) {
-            const access_key = entry.access_key ? `?access_key=${entry.access_key}` : "";
-            api(`/thumbnail/${entry.parent_dir}/${entry.relative_name}${access_key}`).then(async (resp) => {
-                if (resp.ok) {
-                    const blob = await resp.blob();
-                    setUrl(URL.createObjectURL(blob));
-                }
-            });
-        }
-    }, [entry.has_thumbnail, entry.parent_dir, entry.access_key, entry.relative_name])
-
-    if (url) {
-        return <img
-            src={url}
-            className={size === "small" ? "max-w-14 rounded-md" : "max-w-32 rounded-md"}
-        />
-    }
-    return <></>
 }

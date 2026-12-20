@@ -1,4 +1,4 @@
-http://localhost {
+http:// {
 	@api {
 		path /tree
 		path /search

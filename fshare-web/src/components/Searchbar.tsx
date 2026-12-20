@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { api } from "../api";
-import { type DirEntry } from "../shared/DirEntry";
+import { api_raw } from "../api";
 import { Link } from "react-router";
 import { Spinner } from "@fluentui/react";
 import { useClickAway } from "../shared/useClickAway";
 import { Thumbnail } from "./Thumbnail";
+import type { DirEntryData } from "../pages/browse/BrowseContext";
 
 export const SearchBar = () => {
 
@@ -19,7 +19,7 @@ export const SearchBar = () => {
     const [loadingCount, setLoadingCount] = useState(0);
     const isLoading = loadingCount > 0;
 
-    const [searchResult, setSearchResult] = useState<DirEntry[]>([]);
+    const [searchResult, setSearchResult] = useState<DirEntryData[]>([]);
 
     const searchContainterRef = useRef<HTMLDivElement | null>(null);
 
@@ -45,7 +45,7 @@ export const SearchBar = () => {
             setLoadingCount(c => c + 1);
             try {
 
-                const resp = await api(`/search?q=${query}`);
+                const resp = await api_raw(`/search?q=${query}`);
                 if (!resp.ok) {
                     console.error("SEARCH ERROR", resp);
                     return;
@@ -76,7 +76,7 @@ export const SearchBar = () => {
                 >
                     {searchResult.map(r => <Link key={r.parent_dir+"/"+r.relative_name} to={r.is_dir ? `/browse/${r.parent_dir}/${r.relative_name}/` : `/browse/${r.parent_dir}/`}
                         id={r.parent_dir + "/" + r.relative_name}
-                        state={{ highlight: r.relative_name }}
+                        state={{ highlight: r.reference_id }}
                     >
                         <div className="p-1 my-1 border-2 border-black border-solid hover:bg-amber-100 flex flex-row">
                             <div className="flex flex-col justify-between w-full">

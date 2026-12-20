@@ -39,7 +39,7 @@ services:
     image: caddy:2
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "0.0.0.0:8080:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
   

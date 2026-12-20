@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { api } from "../api";
+import { useCallback, useEffect, useState } from "react";
+import { api_raw } from "../api";
 import { Spinner } from "@fluentui/react";
 
 export type PathSelectorProps = {
-    onSelect: (path: string | null) => void
+    onSelect: (path: string) => void
 }
 
 type DirTree = {
@@ -15,8 +15,15 @@ export const DirSelector = (props: PathSelectorProps) => {
     const { onSelect } = props;
 
     const [tree, setTree] = useState<null | DirTree>(null);
+    const [selected, setSelected] = useState<null | string>(null);
+
+    const select = useCallback((newDir: string) => {
+        setSelected(newDir);
+        onSelect(newDir);
+    }, [setSelected, onSelect]);
+
     useEffect(() => {
-        api("/tree").then(async r => {
+        api_raw("/tree").then(async r => {
             if (!r.ok) {
                 console.error("TODO: Handle tree fetch error");
                 return;
@@ -28,21 +35,25 @@ export const DirSelector = (props: PathSelectorProps) => {
     return <div className="p-4">
         <h3 className="text-2xl">Select dir</h3>
         <div>
-            {tree && <SubTree tree={tree} onSelect={onSelect} pathSum="" />}
+            {tree && <SubTree tree={tree} select={select} pathSum="" selected={selected} />}
             {!tree && <Spinner />}
-            <button className="hover:bg-amber-200 hover:cursor-pointer p-2 rounded-md" onClick={() => onSelect(null)}>Cancel</button>
         </div>
     </div>
 }
 
-const SubTree = (props: { tree: DirTree, pathSum: string, onSelect: (path: string) => void }) => {
-    const { tree, onSelect, pathSum } = props;
+const SubTree = (props: { tree: DirTree, pathSum: string, selected: string | null, select: (path: string) => void }) => {
+    const { tree, select, pathSum, selected } = props;
 
     const ownFullName = (pathSum + "/" + tree.name).split("/").filter(p => p).join("/");
 
-    return <div className="ml-1 p-1 border-l-2 border-amber-100 border-solid hover:cursor-pointer">
-        <p className="pl-2 italic underline hover:bg-amber-200 rounded-md" onClick={() => onSelect(ownFullName)}>/{tree.name}</p>
+    return <div className="ml-1 p-1 pr-0 border-l-2 border-amber-100 border-solid hover:cursor-pointer">
+        <p className={`
+                pl-2 italic underline 
+                rounded-md 
+                hover:bg-amber-100 
+                ${selected === ownFullName ? "bg-amber-100 hover:bg-amber-200" : ""}`}
+            onClick={() => select(ownFullName)}>/{tree.name}</p>
 
-        {tree.children.map(t => <SubTree key={t.name} tree={t} pathSum={ownFullName} onSelect={onSelect} />)}
+        {tree.children.map(t => <SubTree key={t.name} tree={t} pathSum={ownFullName} select={select} selected={selected} />)}
     </div>
 }
