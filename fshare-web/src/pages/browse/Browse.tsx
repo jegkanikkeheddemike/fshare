@@ -61,6 +61,8 @@ export const BrowsePage = () => {
                     || browseContextData.lastRequestAuth !== auth.isAuthenticated))
         ) {
             lockPageFetch();
+            // Force a rerender
+            setBrowseContextData(data => ({...data}));
 
             api_json<DirContent>(`/dir/${path}`).then(res => {
                 unlockPageFetch(); // This NEEEDS to be outside setBrowse...
