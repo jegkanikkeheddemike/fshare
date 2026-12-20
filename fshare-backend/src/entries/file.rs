@@ -11,7 +11,7 @@ use axum_anyhow::ApiResult;
 use sea_orm::{
     ActiveModelTrait,
     ActiveValue::{self},
-    ColumnTrait, EntityTrait, QueryFilter,
+    ColumnTrait, EntityTrait, QueryFilter, SqlErr,
     sqlx::types::chrono,
 };
 use thumbnails::Thumbnailer;
@@ -220,8 +220,7 @@ pub async fn init_upload(
 
     let reference_id = Uuid::now_v7().to_string();
 
-    //TODO: Upsert
-    entries::ActiveModel {
+    if let Err(err) = (entries::ActiveModel {
         owner: ActiveValue::Set(owner),
         dir: ActiveValue::Set(dir.into()),
         name: ActiveValue::Set(name.into()),
@@ -235,7 +234,22 @@ pub async fn init_upload(
         status: ActiveValue::Set(STATUS_PENDING.to_string()),
     }
     .insert(&appstate.db)
-    .await?;
+    .await)
+    {
+        let Some(sql_err) = err.sql_err() else {
+            return Err(err.into());
+        };
+        match sql_err {
+            SqlErr::UniqueConstraintViolation(_) => {
+                return Err(axum_anyhow::conflict(
+                    "File already exists",
+                    "A file with this name already exists in this directory",
+                ));
+            }
+            _ => {}
+        }
+        return Err(err.into());
+    };
 
     let signature = appstate
         .s3_public_client

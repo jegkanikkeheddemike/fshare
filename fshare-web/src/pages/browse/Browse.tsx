@@ -216,7 +216,7 @@ export const BrowsePage = () => {
                 if (!init.ok) {
                     setBrowseContextData(data => ({
                         ...data,
-                        uploads: data.uploads.map(p => p.name === file.name ? ({ ...p, error: `${init.error.title} (${init.error.detail})`, status: "failed" }) : (p))
+                        uploads: data.uploads.map(p => p.name === file.name ? ({ ...p, error: `${init.error.title}`, status: "failed" }) : (p))
                     }));
                     return;
                 }
