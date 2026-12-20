@@ -4,11 +4,12 @@ use axum::{
 };
 use axum_anyhow::ApiResult;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use tracing::error;
 
 use crate::{
-    AppState,
+    AppState, access_key_utils,
     db::entries,
-    entries::{AuthStatus, EntryInfo, get_ownerlist},
+    entries::{AuthStatus, EntryInfo, OWNERTYPE_PUBLIC, get_ownerlist},
 };
 
 #[derive(Debug, serde::Deserialize)]
@@ -39,13 +40,34 @@ pub async fn search_entries(
 
     let ownerlist = get_ownerlist(&auth);
 
-    let entries = entries::Entity::find()
+    let entry_models = entries::Entity::find()
         .filter(ownerlist)
         .filter(entries::Column::Name.ilike(query))
         .all(&appstate.db)
-        .await?
+        .await?;
+
+    let entry_results: Vec<ApiResult<EntryInfo>> =
+        futures::future::join_all(entry_models.into_iter().map(|e| async {
+            if e.owner_type == OWNERTYPE_PUBLIC {
+                return Ok(e.into());
+            }
+            let key = access_key_utils::get_or_create(&e.reference_id, None, &appstate.db).await?;
+            let mut entryinfo: EntryInfo = e.into();
+            entryinfo.access_key = Some(key);
+            Ok(entryinfo)
+        }))
+        .await;
+
+    let entries = entry_results
         .into_iter()
-        .map(|e| e.into())
+        .filter_map(|res| match res {
+            Ok(e) => Some(e),
+            Err(err) => {
+                error!("Failed to get or create access key for search result with err: {err:?}");
+                None
+            }
+        })
         .collect();
+
     Ok(Json(SearchResult { entries }))
 }

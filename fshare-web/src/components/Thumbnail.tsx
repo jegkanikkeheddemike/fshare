@@ -8,9 +8,13 @@ export type ThumbnailProps = {
 export const Thumbnail = (props: ThumbnailProps) => {
     const { entry, size } = props;
 
-    return <img
-        src={`/thumbnail/${entryPath(entry)}`}
-        className={size === "small" ? "max-w-14 rounded-md" : "max-w-32 rounded-md"}
-    />
+    if (entry.has_thumbnail) {
+        return <img
+            src={`/thumbnail/${entryPath(entry)}`}
+            className={size === "small" ? "max-w-14 rounded-md" : "max-w-32 rounded-md"}
+        />
+    }
+    return <></>
+
 
 }
