@@ -167,9 +167,12 @@ pub async fn get_thumbnail(
     let (dir, name) = split_name(&path);
 
     let file_entry = match maybe_access_key.access_key {
-        Some(access_key) => {
-            access_key_utils::get_entry_from_key(&path, &access_key, &appstate.db).await?
-        }
+        Some(access_key) => access_key_utils::get_entry_from_key(&path, &access_key, &appstate.db)
+            .await
+            .map_err(|err| {
+                info!("Provided access key failed to match thumbnail: {err:?}");
+                err
+            })?,
         None => {
             // Lookup with personal rights
             entries::Entity::find()

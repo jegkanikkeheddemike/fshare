@@ -2,8 +2,9 @@ use std::{ops::Deref, time::Duration};
 
 use axum_anyhow::ApiResult;
 use migration::sea_orm::sqlx::types::chrono;
-use sea_orm::{ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
-use tracing::info;
+use sea_orm::{
+    ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -23,18 +24,13 @@ pub async fn get_or_create(
         .filter(access_keys::Column::EntryReference.eq(reference_id))
         .filter(access_keys::Column::Retracted.eq(false))
         .filter(
-            access_keys::Column::ValidUntil
-                .gt((chrono::Local::now() + DEFAULT_MIN_REM_KEY_DURATION).date_naive()),
+            access_keys::Column::ValidUntil.gt(chrono::Local::now() + DEFAULT_MIN_REM_KEY_DURATION),
         )
         .order_by_desc(access_keys::Column::ValidUntil)
         .one(db)
         .await?;
 
     if let Some(key) = existing_key {
-        info!(
-            "Found existing key with rem time {}",
-            (key.valid_until - chrono::Local::now().naive_local())
-        );
         return Ok(key.key);
     }
 
