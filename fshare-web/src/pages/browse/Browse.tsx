@@ -53,6 +53,28 @@ export const BrowsePage = () => {
     });
 
     useEffect(() => {
+        const pageCache = localStorage.getItem(`PAGE_CACHE/${auth.user?.profile.sub}`);
+        if (pageCache) {
+            try {
+                const cache = JSON.parse(pageCache);
+                setBrowseContextData(data => ({
+                    ...data,
+                    dirs: cache
+                }));
+            } catch (error) {
+                console.error("FAILED TO GET CACHE:", error);
+            }
+        }
+    }, [auth, setBrowseContextData])
+
+    useEffect(() => {
+        if (Object.keys(browseContextData.dirs).length > 0) {
+            const newCache = JSON.stringify(browseContextData.dirs);
+            localStorage.setItem(`PAGE_CACHE/${auth.user?.profile.sub}`, newCache);
+        }
+    }, [auth, browseContextData])
+
+    useEffect(() => {
         if (
             (!pageIsFetching() &&
                 (browseContextData.dirs[path] === undefined
@@ -61,12 +83,15 @@ export const BrowsePage = () => {
                     || browseContextData.lastRequestAuth !== auth.isAuthenticated))
         ) {
             lockPageFetch();
+
             // Force a rerender
             setBrowseContextData(data => ({ ...data }));
 
             api_json<DirContent>(`/dir/${path}`).then(res => {
                 unlockPageFetch(); // This NEEEDS to be outside setBrowse...
+
                 setBrowseContextData(context => {
+
                     const newContext: BrowseContextData = {
                         ...context,
                         currentPage: path,
@@ -92,16 +117,17 @@ export const BrowsePage = () => {
     }, [errors]);
 
     const browseContextAccess = useMemo<BrowseContextAccess>(() => ({
-        currentDir: () => {
+        currentPage: () => {
+            return path;
+        },
+        currentDir(this) {
             const nextPathDir = browseContextData.dirs[path]
-            // Only preview non-empty directories
-            if (nextPathDir && nextPathDir.entries.length > 0) {
+            if (nextPathDir) {
                 return nextPathDir.entries;
             }
 
-            return browseContextData.dirs[browseContextData.currentPage]?.entries || []
+            return browseContextData.dirs[browseContextData.currentPage]?.entries || [];
         },
-        currentPage: () => browseContextData.currentPage,
         isPagePending: () => pageIsFetching(),
         refreshPage: async () => {
             setBrowseContextData(data => ({

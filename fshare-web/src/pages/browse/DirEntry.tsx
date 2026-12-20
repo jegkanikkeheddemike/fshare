@@ -58,7 +58,13 @@ export const DirEntry = (props: DirEntryProps) => {
         </div>
     </div>
 
-    return <div className={`m-4 w-10/12 md:w-72 h-24 relative ${(entry.is_pending || browseContext.isPagePending()) ? "opacity-80 pointer-events-none" : ""}`}>
+    let currentPage = browseContext.currentPage();
+    if (currentPage.endsWith("/")) {
+        currentPage = currentPage.substring(0, currentPage.length - 1);
+    }
+    const isOnCurrentPath = entry.parent_dir === currentPage;
+
+    return <div className={`m-4 w-10/12 md:w-72 h-24 relative ${(entry.is_pending || !isOnCurrentPath) ? "opacity-80 pointer-events-none" : ""}`}>
 
 
         {entry.is_dir && <Link to={`/browse/${entryPath(entry)}`}>{content}</Link>}
