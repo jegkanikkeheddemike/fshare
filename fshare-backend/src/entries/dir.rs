@@ -86,7 +86,6 @@ pub async fn get_dir(
     Extension(auth): Extension<AuthStatus>,
 ) -> ApiResult<Json<DirInfo>> {
     let dir_name = dir_name.trim_matches('/');
-    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     if dir_name == MY_GROUPS {
         return Ok(Json(DirInfo {
             entries: get_groups(&auth)
