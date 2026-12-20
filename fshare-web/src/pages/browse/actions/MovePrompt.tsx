@@ -31,7 +31,7 @@ export const MovePrompt = (props: MovePromptProps) => {
     }, [browse, chosenDir, entry])
 
     return <InputPrompt
-        title={`Rename ${entry.relative_name}`}
+        title={`Move ${entry.relative_name}`}
         onConfirm={moveEntry}
         onCancel={browse.closePrompt} >
 

@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from "react";
+import { useCallback, useContext, useRef, useState } from "react";
 import { useClickAway } from "../../shared/useClickAway";
 import { useAuth } from "react-oidc-context";
 import { BrowseContext } from "./BrowseContext";
@@ -18,22 +18,37 @@ export const UploadMenu = () => {
     const [showMenu, setShowMenu] = useState(false);
     useClickAway(menuRef, () => setShowMenu(false));
 
+    const fileInputRef = useCallback((node: HTMLInputElement | null) => {
+        if (!node) {
+            return;
+        }
+        const handleCancel = () => {
+            setFileSelectActive(false);
+        }
+        node.addEventListener("cancel", handleCancel);
+        return () => {
+            node.removeEventListener("cancel", handleCancel);
+        }
+    }, [setFileSelectActive]);
+
     return <>
         {auth.isAuthenticated &&
-            <div className="sticky bottom-0 z-50 flex flex-row-reverse">
+            <div className="sticky bottom-0 z-40 flex flex-row-reverse pointer-events-none">
                 <div
-                    className="flex flex-col w-fit items-end p-8"
+                    className="flex flex-col w-fit items-end p-8 pointer-events-auto"
                     ref={menuRef}
                     onMouseLeave={() => setShowMenu(false)}
                 >
                     {(showMenu || fileSelectActive) && <div className="flex flex-col w-40 my-4">
-                        <button className="bg-gray-300 hover:bg-gray-400 cursor-pointer px-5 py-2 my-1 rounded" onClick={() => browse.openPrompt("mkdir")}>Make directory</button>
+                        <button className="bg-amber-50 hover:bg-amber-100 shadow-md shadow-amber-900 cursor-pointer px-5 py-2 my-1 rounded-md" onClick={() => browse.openPrompt("mkdir")}>Make directory</button>
                         <input
+                            ref={fileInputRef}
                             id="uploads"
                             type="file"
                             className="hidden"
                             multiple
                             onChange={e => {
+                                setFileSelectActive(false);
                                 const files = e.target.files;
                                 if (!files) {
                                     return
@@ -45,7 +60,7 @@ export const UploadMenu = () => {
 
                         <label
                             htmlFor="uploads"
-                            className="bg-gray-300 hover:bg-gray-400 cursor-pointer px-5 py-2 my-1 rounded"
+                            className="bg-amber-50 hover:bg-amber-100 shadow-md shadow-amber-900 cursor-pointer px-5 py-2 my-1 rounded-md"
                         >Upload files</label>
                     </div>}
                     <div

@@ -7,6 +7,7 @@ import { useAuth } from "react-oidc-context";
 import { Toaster, useToastController } from "@fluentui/react-components";
 import { UploadsToast } from "./UploadMenu";
 import axios from "axios";
+import { usePageLock } from "./pagelock";
 
 
 type UploadInfo = {
@@ -28,44 +29,14 @@ type BrowseContextData = {
     uploads: FileuploadStatus[]
 }
 
-const PAGE_FETCH_LOCK: { promise: null | Promise<void>, resolver: null | (() => void) } = {
-    promise: null,
-    resolver: null,
-}
-
-const pageIsFetching = () => PAGE_FETCH_LOCK.promise !== null;
-const lockPageFetch = () => {
-    if (pageIsFetching()) {
-        throw new Error("Page fetch is already locked");
-    }
-
-    PAGE_FETCH_LOCK.promise = new Promise<void>(resolve => {
-        PAGE_FETCH_LOCK.resolver = resolve;
-    });
-    console.log("LOCKED PAGE");
-}
-
-const unlockPageFetch = () => {
-    if (!pageIsFetching()) {
-        throw Error("Page fetch is not locked");
-    }
-    console.log("UNLOCKED PAGE")
-    PAGE_FETCH_LOCK.promise = null;
-    PAGE_FETCH_LOCK.resolver!();
-}
-
-const waitForPageFetch = async () => {
-    if (PAGE_FETCH_LOCK.promise != null) {
-        await PAGE_FETCH_LOCK.promise;
-    }
-}
-
 export const BrowsePage = () => {
     const { "*": rawPath } = useParams();
     const path = rawPath || "";
 
     const auth = useAuth();
     const location = useLocation();
+
+    const { pageIsFetching, lockPageFetch, unlockPageFetch, waitForPageFetch } = usePageLock();
 
     const [errors, setErrors] = useState<string[]>([]);
 
@@ -108,9 +79,11 @@ export const BrowsePage = () => {
 
                     return newContext;
                 })
+            }).catch(fatalErr => {
+                setErrors(e => [...e, fatalErr]);
             })
         }
-    }, [path, browseContextData, setBrowseContextData, auth])
+    }, [path, browseContextData, setBrowseContextData, auth, pageIsFetching, lockPageFetch, unlockPageFetch])
 
     useEffect(() => {
         errors.forEach(console.error);
@@ -289,7 +262,10 @@ export const BrowsePage = () => {
 
 
 
-            dispatchToast(<UploadsToast dismiss={() => dismissToast(UPLOAD_TOAST_ID)} />, {
+            dispatchToast(<UploadsToast dismiss={() => {
+                dismissToast(UPLOAD_TOAST_ID);
+                setBrowseContextData(data => ({...data, uploads: data.uploads.filter(u => u.status === "uploading")}))
+            }} />, {
                 toastId: UPLOAD_TOAST_ID,
                 timeout: -1
             })
@@ -297,7 +273,7 @@ export const BrowsePage = () => {
         currentUploads() {
             return browseContextData.uploads;
         },
-    }), [browseContextData, path, dispatchToast, dismissToast, location])
+    }), [browseContextData, path, dispatchToast, dismissToast, location, pageIsFetching, waitForPageFetch])
 
     return <BrowseContext value={browseContextAccess}>
         <DirList />

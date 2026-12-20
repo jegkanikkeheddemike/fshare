@@ -129,7 +129,6 @@ pub async fn move_entry(
     Extension(auth): Extension<AuthStatus>,
     Json(MoveRequest { new_dir }): Json<MoveRequest>,
 ) -> ApiResult<()> {
-    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     let (owner, owner_type) = get_dir_info(&new_dir, &appstate, &auth).await?;
 
     move_recursive(&auth, &appstate, &path, &new_dir, &owner, &owner_type).await
