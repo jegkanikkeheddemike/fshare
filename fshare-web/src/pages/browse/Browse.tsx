@@ -94,7 +94,8 @@ export const BrowsePage = () => {
     const browseContextAccess = useMemo<BrowseContextAccess>(() => ({
         currentDir: () => {
             const nextPathDir = browseContextData.dirs[path]
-            if (nextPathDir) {
+            // Only preview non-empty directories
+            if (nextPathDir && nextPathDir.entries.length > 0) {
                 return nextPathDir.entries;
             }
 
