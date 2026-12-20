@@ -62,7 +62,7 @@ export const BrowsePage = () => {
         ) {
             lockPageFetch();
             // Force a rerender
-            setBrowseContextData(data => ({...data}));
+            setBrowseContextData(data => ({ ...data }));
 
             api_json<DirContent>(`/dir/${path}`).then(res => {
                 unlockPageFetch(); // This NEEEDS to be outside setBrowse...
@@ -93,13 +93,11 @@ export const BrowsePage = () => {
 
     const browseContextAccess = useMemo<BrowseContextAccess>(() => ({
         currentDir: () => {
-            const pendingPage = browseContextData.pendingPage
-            if (pendingPage !== null) {
-                const pendingDir = browseContextData.dirs[pendingPage];
-                if (pendingDir) {
-                    return pendingDir.entries || [];
-                }
+            const nextPathDir = browseContextData.dirs[path]
+            if (nextPathDir) {
+                return nextPathDir.entries;
             }
+
             return browseContextData.dirs[browseContextData.currentPage]?.entries || []
         },
         currentPage: () => browseContextData.currentPage,
@@ -266,7 +264,7 @@ export const BrowsePage = () => {
 
             dispatchToast(<UploadsToast dismiss={() => {
                 dismissToast(UPLOAD_TOAST_ID);
-                setBrowseContextData(data => ({...data, uploads: data.uploads.filter(u => u.status === "uploading")}))
+                setBrowseContextData(data => ({ ...data, uploads: data.uploads.filter(u => u.status === "uploading") }))
             }} />, {
                 toastId: UPLOAD_TOAST_ID,
                 timeout: -1
