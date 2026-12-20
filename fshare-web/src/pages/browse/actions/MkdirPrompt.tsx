@@ -13,7 +13,6 @@ export const MkdirPrompt = () => {
     const [loading, setLoading] = useState(false);
 
     const mkdir = useCallback(() => {
-        console.log(dirName);
         setLoading(true);
         browse.mkdir(dirName).then(() => {
             setLoading(false);

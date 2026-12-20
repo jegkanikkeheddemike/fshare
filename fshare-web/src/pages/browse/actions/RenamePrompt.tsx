@@ -16,7 +16,6 @@ export const RenamePrompt = (props: RenamePromptProps) => {
     const [loading, setLoading] = useState(false);
 
     const rename = useCallback(() => {
-        console.log(newName);
         setLoading(true);
         browse.renameEntry(entry, newName).then(() => {
             setLoading(false);

@@ -58,8 +58,6 @@ export const DirEntry = (props: DirEntryProps) => {
         </div>
     </div>
 
-    console.log("ENTRY PAGE RENDERING:",browseContext.isPagePending());
-
     return <div className={`m-4 w-10/12 md:w-72 h-24 relative ${(entry.is_pending || browseContext.isPagePending()) ? "opacity-80 pointer-events-none" : ""}`}>
 
 

@@ -213,7 +213,6 @@ export const BrowsePage = () => {
             uploadInits.forEach(async (init, i) => {
                 const file = files[i];
                 if (!init.ok) {
-                    console.log("INIT NOT OK");
                     setBrowseContextData(data => ({
                         ...data,
                         uploads: data.uploads.map(p => p.name === file.name ? ({ ...p, error: `${init.error.title} (${init.error.detail})`, status: "failed" }) : (p))

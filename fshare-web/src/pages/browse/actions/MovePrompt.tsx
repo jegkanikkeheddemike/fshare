@@ -22,7 +22,6 @@ export const MovePrompt = (props: MovePromptProps) => {
         if (chosenDir === null) {
             return;
         }
-        console.log("NOW MOVING");
         setLoading(true);
         browse.moveEntry(entry, chosenDir).then(() => {
             setLoading(false);

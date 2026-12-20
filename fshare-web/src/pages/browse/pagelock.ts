@@ -22,14 +22,12 @@ export const usePageLock = () => {
         lockRef.current.promise = new Promise<void>(resolve => {
             lockRef.current.resolver = resolve;
         });
-        console.log("LOCKED PAGE");
     }, [lockRef, pageIsFetching])
 
     const unlockPageFetch = useCallback(() => {
         if (!pageIsFetching()) {
             throw Error("Page fetch is not locked");
         }
-        console.log("UNLOCKED PAGE")
         lockRef.current.promise = null;
         lockRef.current.resolver!();
     }, [pageIsFetching, lockRef])
